@@ -1,4 +1,5 @@
 import { gsap } from '../gsap.js';
+import { allowDecorativeLoops } from '../motion.js';
 import { initCaretBlink, typeInto } from '../screenLoop.js';
 import { t } from '../../data/i18n.js';
 
@@ -119,18 +120,27 @@ export function renderMoneyDropScreen() {
    </div>
   `;
 
-  const sweep = initRadarSweep(wrap);
-  cleanups.push(() => sweep.kill());
-  pausables.push(sweep);
+  /* Decorative and infinite — see allowDecorativeLoops(). The dial, ring, glyph
+     and pill all still render statically; only the sweep rotation and the
+     type-in/confirm sequence are skipped. */
+  const runLoops = allowDecorativeLoops();
+
+  if (runLoops) {
+    const sweep = initRadarSweep(wrap);
+    cleanups.push(() => sweep.kill());
+    pausables.push(sweep);
+  }
 
   // Takes no argument: this screen is created on <body> in viewport space, not
   // inside `wrap` — see the long note on the function itself.
   const { play: revealRecipient, destroy: destroyRecipient } = initRecipientNotification();
   cleanups.push(destroyRecipient);
 
-  const amountLoop = initAmountLoop(wrap, d.amountValue, revealRecipient);
-  cleanups.push(amountLoop.destroy);
-  pausables.push(amountLoop);
+  if (runLoops) {
+    const amountLoop = initAmountLoop(wrap, d.amountValue, revealRecipient);
+    cleanups.push(amountLoop.destroy);
+    pausables.push(amountLoop);
+  }
 
   return wrap;
 }
@@ -173,6 +183,9 @@ function initRecipientNotification() {
 
   const wrap = document.createElement('div');
   wrap.className = 'moneydrop-recipient';
+  // Decorative reproduction of the recipient device — see the inert note in
+  // sections/intro.js. This one lives on <body>, so it is set here.
+  wrap.inert = true;
   wrap.innerHTML = `
     <div class="moneydrop-recipient__dim" aria-hidden="true"></div>
     <div class="moneydrop-recipient__statusbar" aria-hidden="true">
@@ -218,11 +231,32 @@ function initRecipientNotification() {
       return;
     }
     const rect = phone.getBoundingClientRect();
-    const maxLeft = window.innerWidth - cardWidth - RECIPIENT_VIEWPORT_MARGIN_PX;
-    const left = Math.min(
-      rect.right + RECIPIENT_GAP_PX,
-      Math.max(maxLeft, RECIPIENT_VIEWPORT_MARGIN_PX)
-    );
+
+    /* Two arrangements, chosen by whether the viewport can actually hold both
+       devices side by side.
+
+       Wide: beside the sender's phone, as designed.
+
+       Narrow (phones): there is no "beside" — two 9:19.5 frames need ~492px on a
+       390px screen — so it takes the sender phone's own box and slides in over it
+       as a device swap. Clamping a beside-position instead (what this used to do)
+       put it at left:97 on a 390px screen: overlapping the phone by two thirds,
+       covering the radar it is meant to accompany, and 90px taller than it. The
+       matching CSS is under .moneydrop-recipient in section-intro.css.
+
+       The test is geometric rather than a width breakpoint so the two agree
+       automatically at whatever size the phone resolves to. */
+    const fitsBeside =
+      rect.right + RECIPIENT_GAP_PX + cardWidth <= window.innerWidth - RECIPIENT_VIEWPORT_MARGIN_PX;
+
+    const left = fitsBeside
+      ? rect.right + RECIPIENT_GAP_PX
+      : // Same box as the phone, then clamped so a phone hanging off either edge
+        // still cannot push the card out of the viewport.
+        Math.min(
+          Math.max(rect.left, RECIPIENT_VIEWPORT_MARGIN_PX),
+          Math.max(window.innerWidth - cardWidth - RECIPIENT_VIEWPORT_MARGIN_PX, 0)
+        );
     gsap.set(wrap, { left, top: rect.top });
   }
   positionNextToPhone();

@@ -7,6 +7,34 @@
 html {
   scroll-behavior: auto;
   -webkit-text-size-adjust: 100%;
+  /* Stops a rubber-band overscroll at the top/bottom of this page from chaining
+     to a parent scroller (in-app webviews) and from triggering pull-to-refresh
+     mid-animation on Chrome Android — that reload used to be reachable by
+     flicking up during the hero's scrub. `auto` horizontally: nothing here
+     scrolls sideways, so there is no gesture to constrain. */
+  overscroll-behavior-y: contain;
+}
+
+/* Touch defaults. All three are no-ops on a desktop pointer.
+
+   `tap-highlight-color: transparent` removes iOS Safari's blue flash on every
+   tap; the elements it fired on now carry their own :active state instead (see
+   global-components.css), so feedback is designed rather than inherited.
+
+   `touch-action: manipulation` drops the 300ms double-tap-to-zoom wait that
+   Safari still applies to non-`user-scalable=no` pages, which is the single
+   cheapest INP win available on iOS. Pinch-zoom is untouched — it is
+   `manipulation`, not `none` — so the page stays zoomable for accessibility. */
+a,
+button,
+[role="button"],
+summary,
+label,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 /* NO overflow-x here (nor on <html>). `overflow-x: hidden` on the scroll root
@@ -59,10 +87,29 @@ p {
   margin: 0;
 }
 
+/* `--gutter` is the page's single horizontal inset, so the notch/rounded-corner
+   allowance is expressed once instead of per section. The index.html viewport
+   carries `viewport-fit=cover`, which means the layout viewport extends UNDER the
+   display cutouts — without an env() allowance, content sits beneath the notch in
+   landscape and beneath the rounded corners in portrait. That was the state
+   before: `viewport-fit=cover` was set but no safe-area inset was ever consumed.
+
+   max() rather than a sum: the design gutter already exceeds the inset on most
+   devices, so this only grows the gutter where the hardware genuinely needs it
+   (landscape notch ~44px) instead of double-padding every phone. */
+:root {
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --gutter: var(--space-md);
+}
+
 .container {
   max-width: var(--container-max);
   margin-inline: auto;
-  padding-inline: var(--space-md);
+  padding-left: max(var(--gutter), var(--safe-l));
+  padding-right: max(var(--gutter), var(--safe-r));
 }
 
 .visually-hidden {
@@ -83,6 +130,11 @@ p {
    They were the only consumers of --color-accent and --color-bg-alt, which are
    gone from tokens.css with them. */
 
+/* This block only ever governed CSS animations and transitions. Almost all motion
+   on this page is GSAP, which reads no media query — so honouring the preference
+   properly also needs a JS side, and that lives in js/motion.js (imported by
+   main.js) which stops the decorative loops and collapses the scroll scrubs.
+   Both halves are needed; neither is sufficient alone. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

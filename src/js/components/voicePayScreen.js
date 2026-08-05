@@ -1,4 +1,5 @@
 import { gsap } from '../gsap.js';
+import { allowDecorativeLoops } from '../motion.js';
 import { t } from '../../data/i18n.js';
 
 /* Live, looping reproduction of the VoicePay navbar screen (ref:
@@ -382,6 +383,13 @@ export function renderVoicePayScreen() {
 // leaving it running forever against a detached node — the same class of
 // bug confirmed in moneyDropScreen.js's recipient notification.
 function initLoop(root) {
+  /* Every animation below is decorative, infinite, and the page's only continuous
+     CPU/GPU load. Under reduced motion none of it starts: the screen still renders
+     its static first frame, so the mockup is never blank — it simply stops moving.
+     This is also what makes the page cheap on a battery-saving device, since iOS
+     Low Power Mode users commonly have the preference set. */
+  if (!allowDecorativeLoops()) return { destroy: () => {}, pause: () => {}, resume: () => {} };
+
   const glow = root.querySelector('.voicepay-screen__mic-glow');
   const dot = root.querySelector('.voicepay-screen__status-dot');
   const tweens = [];

@@ -108,6 +108,106 @@
   }
 }
 
+/* ===================== MOBILE — download ===================== */
+@media (max-width: 767px) {
+  .download-section {
+    /* The panel is already a bounded card inside .container; at phone width the
+       6rem band above and below it plus the card's own 6rem inner padding read as
+       one large empty region rather than as breathing room. */
+    padding-block: var(--space-xl);
+  }
+
+  .download-hero {
+    min-height: 22rem;
+    padding: var(--space-xl) var(--space-md);
+    gap: var(--space-lg);
+    border-radius: 18px;
+    /* A 2400x1600 source rendering into a ~576px box. The mobile file is 1200px
+       wide — still 2x the render size — for 135KB against 569KB. The scrim over it
+       makes the difference invisible; the bandwidth is not. */
+    background-image: url("/assets/images/download/download-bg-1200.jpg");
+  }
+
+  .download-hero__headline {
+    max-width: 20ch;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+
+  /* Full-width stacked store buttons. Side by side they wrapped to two rows of
+     unequal width anyway, and a full-bleed row is both a bigger target and a
+     clearer pair. */
+  .download-grid {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-sm);
+    width: 100%;
+    /* Keeps the pair from stretching edge to edge on a 600-767px tablet. */
+    max-width: 24rem;
+  }
+
+  .download-block__cta {
+    justify-content: center;
+    /* 56px: this is the page's primary conversion target, so it sits above the
+       44px floor rather than at it. */
+    min-height: 56px;
+    padding: 0.9rem 1.25rem;
+    gap: 0.75rem;
+  }
+
+  .download-block__cta-icon {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  .download-block__cta-line1 {
+    font-size: 0.8125rem;
+  }
+
+  .download-block__cta-line2 {
+    font-size: 1.125rem;
+  }
+}
+
+/* ===================== MOBILE — FAQ ===================== */
+@media (max-width: 767px) {
+  .faq-section {
+    padding-block: var(--space-xl);
+  }
+
+  .faq-item__question {
+    /* Was 1.1rem/1.4rem padding on a 16px line — about 39px of usable target once
+       the divider is accounted for. This clears 44px with the row spanning the
+       full width, and the horizontal inset drops to 0 so the questions align with
+       the container gutter instead of being double-indented. */
+    min-height: 56px;
+    padding: 1rem 0;
+    gap: var(--space-sm);
+    font-size: 1.0625rem;
+    /* `normal` left the two-line questions tight; an explicit ratio is also what
+       makes the row height predictable. */
+    line-height: 1.35;
+    align-items: flex-start;
+  }
+
+  .faq-item__icon {
+    /* Nudged onto the first line's optical centre now that questions wrap to two
+       or three lines and the row is top-aligned. */
+    margin-top: 0.2rem;
+  }
+
+  .faq-item__panel-inner {
+    padding: 0 0 1.125rem;
+    font-size: 1rem;
+    line-height: 1.55;
+  }
+
+  .faq-item:active .faq-item__question {
+    /* Press feedback on a row with no hover state. */
+    color: var(--cas-green);
+  }
+}
+
 /* ===== SECTION 5 — FAQ Accordion =====
    White background (was --color-bg-alt grey) and no heading — the questions
    carry the section on their own. */

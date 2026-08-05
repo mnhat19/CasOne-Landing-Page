@@ -83,12 +83,18 @@
   opacity: 1;
 }
 
-.intro__title-item:hover {
-  opacity: 0.7;
-}
+/* Gated: on a touch screen :hover latches after a tap, so tapping an INACTIVE
+   title left it stuck at 0.7 opacity, and tapping the active one made the
+   0.35-opacity siblings look half-selected. The active state is carried by
+   [data-active] alone, which is what the scrub actually drives. */
+@media (hover: hover) and (pointer: fine) {
+  .intro__title-item:hover {
+    opacity: 0.7;
+  }
 
-.intro__title-item[data-active="true"]:hover {
-  opacity: 1;
+  .intro__title-item[data-active="true"]:hover {
+    opacity: 1;
+  }
 }
 
 .intro__title-item:focus-visible {
@@ -1764,7 +1770,10 @@
    on screen — see INTRO_FADE_END_FRACTION and INTRO_PIN_VIEWPORTS in intro.js. */
 .card-fan-section {
   position: relative;
-  height: 175vh;
+  /* 175vh on desktop; see --fan-run in tokens.css. initCardFan() derives both the
+     pin length and the scrub end from this element's offsetHeight, so retuning
+     the token retunes the timeline with it. */
+  height: calc(var(--fan-run) * 100vh);
   /* Flat black — the radial gradient read as a corner glow, and --color-ink
      (#0b0e14) read as dark navy rather than true black, per request. */
   background: #000;
@@ -1946,7 +1955,10 @@
    end close to the sticky release so there is no dead tail. */
 .brand-stack-section {
   position: relative;
-  height: 400vh;
+  /* 400vh on desktop; see --brand-run in tokens.css. init2dAdsStack() maps its
+     timeline across (offsetHeight - 100vh), so this is the single control for
+     how much thumb travel the five-card handoff costs. */
+  height: calc(var(--brand-run) * 100vh);
   background: #fff;
 }
 
@@ -2103,5 +2115,309 @@
      The translate is inherited unchanged — it works out on both layouts. */
   .card-fan {
     width: min(240px, 56vw);
+  }
+}
+
+/* ===================== MOBILE ===================== */
+@media (max-width: 767px) {
+  /* --- Section 2: titles + phone --- */
+  .intro__grid {
+    /* The phone is the subject and should get the room; `auto minmax(0, 1fr)`
+       lets the title column take exactly what it needs and hands the rest to the
+       mockup, instead of the 860px rule's even split. minmax(0,…) is what stops a
+       tall mockup from forcing the row past the pinned 100vh box. */
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--space-sm);
+    padding-inline: max(var(--gutter), var(--safe-l)) max(var(--gutter), var(--safe-r));
+    padding-bottom: var(--space-md);
+  }
+
+  /* Horizontal, evenly-spread titles. Stacked vertically they ate a third of the
+     pinned viewport before the phone even started; as a row they read as the
+     three-way switch they functionally are, and each one becomes a wide tap
+     target rather than a short line of text. */
+  .intro__titles {
+    flex-direction: row;
+    justify-content: center;
+    align-items: stretch;
+    gap: var(--space-xs);
+    padding-right: 0;
+    padding-top: var(--space-xs);
+  }
+
+  .intro__title-item {
+    /* 44px minimum, and `flex: 1` so the three share the width evenly — a thumb
+       target that matches the label width would be 108px for "ResLink" and 155px
+       for "MoneyDrop". */
+    flex: 1 1 0;
+    width: auto;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 999px;
+    /* Colour is not the only channel carrying which slide is active — see the
+       underline below — so the state survives a colour-vision difference. */
+    transition:
+      opacity 0.3s var(--ease-standard),
+      background-color 0.3s var(--ease-standard);
+  }
+
+  .intro__title-item h3 {
+    /* --fs-h2 at phone width would put three labels on three lines. This is a
+       control, not a heading in the visual hierarchy, so it takes a UI size. */
+    font-size: clamp(0.875rem, 3.4vw, 1.0625rem);
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+
+  /* The active pill gets a filled ground: at this size the desktop
+     opacity-plus-weight change alone was too quiet to read as selected. */
+  .intro__title-item[data-active="true"] {
+    background: color-mix(in srgb, var(--cas-green) 16%, transparent);
+  }
+
+  .intro__title-item:active {
+    background: color-mix(in srgb, var(--cas-green) 26%, transparent);
+  }
+
+  /* Phone mockup: driven by the space the grid actually leaves rather than a flat
+     80vh, so it fills the pinned row without overflowing it at any height. The
+     9/19.5 aspect ratio is preserved exactly — width is derived from the resolved
+     height, as on desktop. */
+  /* Height budget, not a percentage. `min(100%, ...)` measured 0 here: .phone-mockup's
+     only children are absolutely positioned, so its auto height is 0, and its
+     parent grid item is centre-aligned rather than stretched — which makes the
+     percentage resolve against an indefinite height and collapse the mockup
+     entirely. So the available height is subtracted explicitly from the pinned
+     viewport instead, term by term, and the width follows from it via the 9:19.5
+     ratio exactly as on desktop.
+
+     --phone-max keeps the 600px desktop ceiling so the mockup does not become
+     absurdly large on a 640-767px tablet. */
+  .intro__grid {
+    --intro-chrome: calc(
+      var(--navbar-h) + var(--safe-t) + 44px + var(--space-xs) + var(--space-sm) + var(--space-md)
+    );
+    --phone-h: min(
+      calc(100vh - var(--intro-chrome)),
+      calc((100vw - 2 * var(--gutter)) * 19.5 / 9),
+      600px
+    );
+    /* The grid is pinned at top:0 and the navbar is FIXED above it on mobile, so
+       without this the title row sits underneath the bar. */
+    padding-top: calc(var(--navbar-h) + var(--safe-t));
+  }
+
+  .phone-mockup {
+    height: var(--phone-h);
+    width: calc(var(--phone-h) * 9 / 19.5);
+    max-width: calc(100vw - 2 * var(--gutter));
+    border-radius: 26px;
+  }
+
+  .phone-mockup__screen {
+    border-radius: 26px;
+  }
+
+  /* --- The recipient's phone on mobile ---
+     On desktop this is a second device sitting to the RIGHT of the sender's, which
+     is impossible here: both are 9:19.5 boxes ~234px wide, so side by side they
+     need 492px on a 390px screen. Shrinking it is not an option either — every
+     size inside it is a cqw of its own width, so a 175px-wide frame renders the
+     sender name at ~7px.
+
+     So on mobile it occupies the SAME box as the sender's phone and slides in over
+     it: a device swap within one frame rather than two devices side by side. Every
+     element is kept (status bar, dimmed home screen, the card with its bank mark,
+     sender, message and accept/reject buttons) and so is the slide-in — only the
+     side-by-side arrangement changes, and it is the arrangement that could not
+     survive the width. positionNextToPhone() in moneyDropScreen.js detects the
+     no-room case and anchors it to the phone's own rect. */
+  .moneydrop-recipient {
+    /* Recomputed rather than inherited: this element lives on <body>, so it is
+       outside .intro__grid's custom-property scope. The terms are identical, which
+       is what makes it land exactly on the sender phone's box. */
+    --recipient-h: min(
+      calc(
+        100vh - var(--navbar-h) - var(--safe-t) - 44px - var(--space-xs) - var(--space-sm) -
+          var(--space-md)
+      ),
+      calc((100vw - 2 * var(--gutter)) * 19.5 / 9),
+      600px
+    );
+    height: var(--recipient-h);
+    width: calc(var(--recipient-h) * 9 / 19.5);
+    max-width: calc(100vw - 2 * var(--gutter));
+    border-radius: 26px;
+  }
+
+  /* --- Section 2.1: card fan --- */
+  .card-fan-section__pin {
+    gap: var(--space-md);
+    padding-inline: max(var(--gutter), var(--safe-l)) max(var(--gutter), var(--safe-r));
+    /* Vertically centre the copy+fan pair as one block rather than letting the
+       auto row sit hard against the top. */
+    align-content: center;
+  }
+
+  .card-fan-section__copy h2 {
+    text-wrap: balance;
+  }
+
+  /* --- Section 2.2: brand cards --- */
+  .brand-card {
+    /* The desktop radius reads heavy at phone width. */
+    border-radius: 14px;
+  }
+
+  .brand-card__copy {
+    /* The headline has to stay inside the ~30px band left visible when a card
+       recedes into the deck (see AD_STACK_PEEK), so it keeps its top alignment;
+       only the breathing room shrinks. */
+    padding: var(--space-md) var(--space-md) var(--space-sm);
+    gap: var(--space-sm);
+  }
+
+  .brand-card__copy h3 {
+    font-size: clamp(1.375rem, 5.6vw, 1.875rem);
+    max-width: 18ch;
+  }
+
+  .brand-card__copy p {
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    max-width: 40ch;
+  }
+}
+
+/* ===== Mobile GPU cost of the live screens =====
+   The three phone screens are mounted simultaneously and VoicePay is by far the
+   most expensive: three stacked Gaussian-blurred SVG strokes, a blurred radial
+   glow and a blurred conic ring, all re-filtered every frame because the hue
+   drift changes what the blur has to sample. On desktop that is affordable; on a
+   mid-range phone it is the single biggest contributor to dropped frames while
+   scrolling, and the whole cluster renders at ~230px wide where the difference
+   between three falloff layers and one is not perceptible anyway.
+
+   `will-change` is dropped rather than kept: it forces a permanently promoted
+   layer per element, and on a memory-constrained device several full-size blurred
+   layers is a worse trade than re-rasterising a small one. */
+@media (max-width: 767px) {
+  .voicepay-screen__bloom--far {
+    display: none;
+  }
+
+  .voicepay-screen__bloom--mid {
+    opacity: 0.56;
+  }
+
+  .voicepay-screen__status-border {
+    /* 3.5px of blur on a 230px-wide bar is a wash; halving it keeps the coloured
+       edge without the wide sample radius. */
+    filter: blur(2px);
+    will-change: auto;
+  }
+
+  .voicepay-screen__mic-glow {
+    filter: none;
+    will-change: opacity;
+  }
+}
+
+/* The three live screens reproduce app chrome, so they contain <button>s and
+   labelled controls that are DECORATION, not affordances — nothing here responds
+   to a tap. They already carry tabindex="-1" so they are unreachable by keyboard,
+   but they were still announced, which on a screen reader made the mockups read as
+   a broken form. `inert` removes them from the accessibility tree and from hit
+   testing in one declaration, and is what stops a swipe-navigating VoiceOver user
+   landing inside a fake payment screen. */
+.moneydrop-screen,
+.voicepay-screen,
+.reslink-screen,
+.moneydrop-recipient {
+  /* Progressive: browsers without `inert` support keep the tabindex="-1" guard. */
+  pointer-events: none;
+}
+
+/* Very small phones: 320-360px. The brand card's two rows have to share a
+   ~58vh box, and at 320px the headline needs the copy row to give up height. */
+@media (max-width: 360px) {
+  .brand-card__copy h3 {
+    font-size: 1.3125rem;
+  }
+
+  .brand-card__copy p {
+    font-size: 0.875rem;
+  }
+
+  .intro__title-item h3 {
+    font-size: 0.8125rem;
+  }
+}
+
+/* Short landscape. Height is the constraint: the pinned grid is one viewport tall
+   and has to hold the title row plus a 9:19.5 phone, which cannot both fit in
+   ~375px. The titles become a compact row and the phone takes what remains. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .intro__grid {
+    /* Side by side again — in landscape the width exists and the height does not,
+       which is exactly the desktop arrangement's premise. */
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
+    gap: var(--space-md);
+    align-items: center;
+    padding-top: calc(var(--navbar-h) + var(--safe-t));
+  }
+
+  .intro__titles {
+    flex-direction: column;
+    gap: var(--space-xs);
+    align-items: stretch;
+  }
+
+  .intro__title-item {
+    min-height: 44px;
+  }
+
+  .phone-mockup {
+    /* Same explicit-budget reasoning as portrait; in landscape the only chrome
+       above the row is the bar itself, since the titles sit beside the phone. */
+    --phone-h: min(calc(100vh - var(--navbar-h) - var(--safe-t) - var(--space-md)), 420px);
+    height: var(--phone-h);
+    width: calc(var(--phone-h) * 9 / 19.5);
+    max-width: none;
+  }
+
+  .card-fan-section__pin {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .card-fan-section__copy {
+    text-align: left;
+  }
+
+  .card-fan {
+    width: min(200px, 30vw);
+  }
+
+  .brand-card {
+    /* The deck needs (count-1) peek bands of headroom above the front card inside
+       a 100vh pin; at 430px tall that is 120px of the 430, so the card itself has
+       to stay well under it. */
+    height: min(74vh, 300px);
+    grid-template-columns: 58% 42%;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .brand-card__copy h3 {
+    font-size: clamp(1.125rem, 4.4vh, 1.5rem);
+  }
+
+  .brand-card__copy p {
+    font-size: 0.875rem;
   }
 }

@@ -286,15 +286,46 @@
   position: relative;
 }
 
-.site-footer__store:hover,
+@media (hover: hover) and (pointer: fine) {
+  .site-footer__store:hover {
+    color: #fff;
+    border-color: var(--color-ink);
+  }
+
+  .site-footer__store:hover::before {
+    transform: scaleX(1);
+  }
+
+  .site-footer__store:hover img {
+    filter: none;
+  }
+}
+
 .site-footer__store:focus-visible {
   color: #fff;
   border-color: var(--color-ink);
 }
 
-.site-footer__store:hover::before,
 .site-footer__store:focus-visible::before {
   transform: scaleX(1);
+}
+
+.site-footer__store:focus-visible img {
+  filter: none;
+}
+
+/* Touch press state: the fill grows on tap so the ghost button acknowledges the
+   press before navigation, which the gated :hover no longer does. */
+.site-footer__store:active::before {
+  transform: scaleX(1);
+}
+
+.site-footer__store:active {
+  color: #fff;
+}
+
+.site-footer__store:active img {
+  filter: none;
 }
 
 /* The store glyphs are white artwork drawn for a black pill, so at rest — on this
@@ -309,11 +340,6 @@
   flex-shrink: 0;
   filter: invert(1);
   transition: filter 0.32s var(--ease-standard);
-}
-
-.site-footer__store:hover img,
-.site-footer__store:focus-visible img {
-  filter: none;
 }
 
 /* Single-line label: the two-line "Download for / Android" stack belongs to the
@@ -387,19 +413,39 @@
     filter 0.32s var(--ease-standard);
 }
 
-.site-footer__social:hover,
+@media (hover: hover) and (pointer: fine) {
+  .site-footer__social:hover {
+    border-color: var(--color-ink);
+  }
+
+  .site-footer__social:hover::before {
+    transform: scale(1);
+  }
+
+  .site-footer__social:hover img {
+    opacity: 1;
+    filter: invert(1);
+  }
+}
+
 .site-footer__social:focus-visible {
   border-color: var(--color-ink);
 }
 
-.site-footer__social:hover::before,
 .site-footer__social:focus-visible::before {
   transform: scale(1);
 }
 
-/* Glyph flips to white once the dark fill is behind it. */
-.site-footer__social:hover img,
 .site-footer__social:focus-visible img {
+  opacity: 1;
+  filter: invert(1);
+}
+
+.site-footer__social:active::before {
+  transform: scale(1);
+}
+
+.site-footer__social:active img {
   opacity: 1;
   filter: invert(1);
 }
@@ -427,8 +473,10 @@
   transition: transform 0.25s var(--ease-standard);
 }
 
-.site-footer__ecosystem:hover .site-footer__arrow {
-  transform: translate(2px, -2px);
+@media (hover: hover) and (pointer: fine) {
+  .site-footer__ecosystem:hover .site-footer__arrow {
+    transform: translate(2px, -2px);
+  }
 }
 
 /* Awwwards laurel: black-on-transparent, so it needs no plate — just room and a
@@ -440,8 +488,10 @@
   opacity: 0.85;
 }
 
-.site-footer__award:hover {
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .site-footer__award:hover {
+    opacity: 1;
+  }
 }
 
 .site-footer__award img {
@@ -527,6 +577,10 @@
     padding-block: var(--space-xl) var(--space-lg);
   }
 
+  /* The portrait is decoration and the content grid needs the full width here.
+     `display: none` also means the browser never fetches the 407KB background at
+     all — a lazy-loading win that comes for free because backgrounds of
+     non-rendered elements are not requested. */
   .site-footer__portrait {
     display: none;
   }
@@ -538,6 +592,153 @@
 
   .site-footer__legal {
     margin-top: var(--space-lg);
+  }
+}
+
+/* ===================== MOBILE ===================== */
+@media (max-width: 767px) {
+  .site-footer {
+    /* The home-indicator inset is the one place on the page where ignoring the
+       safe area actually clips content: the copyright line sat under the bar. */
+    padding-bottom: calc(var(--space-lg) + var(--safe-b));
+  }
+
+  .site-footer__main {
+    gap: var(--space-xl);
+  }
+
+  .site-footer__logo {
+    width: 108px;
+  }
+
+  .site-footer__tagline {
+    /* 0.95rem resolved to 15.2px — under the 16px that keeps body copy
+       comfortable at arm's length, and small enough that iOS offers to zoom. */
+    font-size: 1rem;
+    max-width: 28ch;
+  }
+
+  /* Two-up store buttons: they are short labels ("Android" / "iOS") and side by
+     side they form one obvious pair without either becoming a full-width bar that
+     competes with the download section's primary CTAs. */
+  .site-footer__stores {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+  }
+
+  .site-footer__store {
+    flex: 1 1 8rem;
+    justify-content: center;
+    min-height: 48px;
+    min-width: 0;
+  }
+
+  .site-footer__email {
+    /* Was a 25px-tall inline target. Padding gives it a real hit box without
+       moving the text, and `inline-flex` is what lets the padding apply on the
+       block axis at all. */
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 1.0625rem;
+    /* An email address has no spaces to wrap at, so at 320px it would otherwise
+       be the one string that forces the page wider than the viewport. */
+    overflow-wrap: anywhere;
+  }
+
+  .site-footer__socials {
+    /* 12px between 48px circles keeps the row inside 320px while leaving enough
+       separation that adjacent targets are not mis-tapped. */
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .site-footer__social {
+    width: 48px;
+    height: 48px;
+  }
+
+  .site-footer__social img {
+    width: 21px;
+    height: 21px;
+  }
+
+  .site-footer__ecosystem {
+    min-height: 44px;
+    align-items: center;
+    /* The desktop rule forces one line because the Vietnamese string would wrap
+       inside a narrow grid column. At phone width the column IS the full page, so
+       nowrap is what pushes it past the viewport instead of what protects it. */
+    white-space: normal;
+  }
+
+  .site-footer__award {
+    margin-top: var(--space-xs);
+  }
+
+  .site-footer__award img {
+    width: 124px;
+  }
+
+  .site-footer__legal {
+    max-width: 100%;
+    gap: var(--space-xs);
+  }
+
+  .site-footer__parent,
+  .site-footer__copyright {
+    font-size: 0.875rem;
+  }
+}
+
+/* Touch targets at ANY width — a 768px+ tablet keeps the desktop footer layout but
+   is still finger-operated, and these were 25px (email), 42px (social) and 42px
+   (store) there. Padding/min-height only, so the visible type does not move and
+   the mouse-driven desktop never matches this query. */
+@media (hover: none) and (pointer: coarse) {
+  .site-footer__email {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .site-footer__social {
+    width: 48px;
+    height: 48px;
+  }
+
+  .site-footer__store {
+    min-height: 44px;
+  }
+
+  .site-footer__ecosystem {
+    min-height: 44px;
+  }
+
+  .site-footer__award {
+    /* The laurel is a link; its box was the image's own 63px height with no
+       padding, which is fine, but the inline anchor had no vertical hit area
+       beyond the art itself. */
+    padding-block: 0.25rem;
+  }
+}
+
+/* 600-767px (large phones landscape, small tablets) has room for the three link
+   columns to sit side by side again, which reads better than one long stack. */
+@media (min-width: 600px) and (max-width: 767px) {
+  .site-footer__cols {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-lg) var(--space-md);
+  }
+
+  .site-footer__stores {
+    flex-direction: column;
+  }
+
+  .site-footer__store {
+    flex: 0 0 auto;
+    width: 100%;
   }
 }
 

@@ -73,7 +73,9 @@
    sat still at full size in the meantime. */
 .hero-imagegrow {
   position: relative;
-  height: 145vh;
+  /* 145vh on desktop, retuned for phones — see --hero-run in tokens.css. The JS
+     scale tween reads --hero-grow from the same place, so the two stay matched. */
+  height: calc(var(--hero-run) * 100vh);
   /* Cancel the empty space a bottom-anchored card at scale 0.35 leaves above
      itself inside the 100vh panel (100vh - 35vh = 65vh). Without this the card
      renders 65vh lower than the panel's top edge implies and never appears in
@@ -233,6 +235,104 @@
   }
   .hero-imagegrow__tag {
     font-size: clamp(2rem, 1rem + 8vw, 4.6rem);
+  }
+}
+
+/* ===================== MOBILE ===================== */
+@media (max-width: 767px) {
+  /* `svh`, not `vh`. On iOS Safari and Chrome Android `100vh` is the viewport with
+     the URL bar RETRACTED — the largest it ever gets — so a `100vh`-derived box is
+     taller than what is actually on screen at load, which pushed the CTA and the
+     card peek below the fold on first paint. `svh` is the smallest (toolbars
+     shown) viewport, so the headline, the CTA and the peek are all guaranteed
+     visible before the visitor scrolls.
+
+     Only the hero uses svh. The PINNED sections keep `vh` on purpose: `dvh`/`svh`
+     would change value as the toolbar collapses, and ScrollTrigger measures those
+     panels once per refresh — a shifting unit there would desync every pin from
+     its spacer. `vh` is stable through a toolbar collapse (iOS does not fire a
+     layout resize for it), which is exactly the property a pin needs. */
+  .hero {
+    height: calc(100svh - var(--navbar-h) - var(--hero-stack-peek));
+    /* The desktop rule adds space-xl (4rem) of top padding to push the headline
+       off the navbar. With the mobile navbar at 60px and the box already shorter,
+       that much padding shoves the CTA into the peek. */
+    padding-top: var(--space-md);
+    padding-inline: max(var(--gutter), var(--safe-l)) max(var(--gutter), var(--safe-r));
+  }
+
+  .hero__headline {
+    /* 20ch is a desktop measure; on a 360px screen it lets the pre-line headline
+       run wider than the gutter allows and the balance goes lopsided. */
+    max-width: 18ch;
+    letter-spacing: -0.02em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+
+  .hero__cta {
+    margin-top: var(--space-md);
+    /* 48px tall and wide enough to be an obvious thumb target rather than a
+       text-sized pill. */
+    min-height: 48px;
+    padding: 0.85rem 2rem;
+    font-size: 1.0625rem;
+  }
+}
+
+/* Short landscape: the hero's box is height-derived, so a 375px-tall viewport
+   leaves almost nothing between the navbar and the peek. Dropping the peek and
+   the padding buys back the headline. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .hero {
+    height: calc(100svh - var(--navbar-h) - var(--hero-stack-peek));
+    padding-top: var(--space-sm);
+  }
+
+  .hero__headline {
+    /* Cap it: --fs-h1 is width-driven, and a 932px-wide landscape phone would
+       otherwise render a 57px headline into a 430px-tall viewport. */
+    font-size: clamp(1.5rem, 4.2vh + 0.5rem, 2.25rem);
+    max-width: 26ch;
+  }
+
+  .hero__cta {
+    margin-top: var(--space-sm);
+  }
+}
+
+/* The marquee band is proportionally taller on a phone than the logos need. */
+@media (max-width: 767px) {
+  .marquee-section {
+    padding-block: var(--space-md);
+  }
+
+  .marquee {
+    /* A wider soft edge: on a narrow track the desktop 8% fade is only ~29px and
+       the logos appear to pop in at the edge rather than emerge. */
+    mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  }
+
+  .marquee__track {
+    /* 6rem between logos is a desktop rhythm; at phone width it means only two
+       logos are on screen at a time, which stops reading as a row. */
+    gap: var(--space-xl);
+  }
+
+  .marquee__logo {
+    height: 26px;
+  }
+}
+
+/* The colour reveal is hover-only and there is no un-hover on a touch screen: an
+   accidental tap would latch one logo into full colour permanently while the rest
+   stayed white. Gating the :hover rule leaves the logos in their designed white
+   state on touch — note this gates the HOVER, not the base filter, since dropping
+   the base filter would render the dark bank marks onto the black band. */
+@media (hover: hover) and (pointer: fine) {
+  .marquee__logo:hover {
+    filter: none;
   }
 }
 

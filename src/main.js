@@ -13,6 +13,7 @@ import './styles/section-download-faq.css';
 import './styles/section-footer.css';
 
 import { ScrollTrigger } from './js/gsap.js';
+import { settleForReducedMotion, watchViewportChanges } from './js/motion.js';
 import { setLocale } from './data/i18n.js';
 
 import { renderNavbar } from './js/navbar.js';
@@ -67,6 +68,13 @@ function mountApp() {
   renderFooterSection(app);
 
   navEl = renderNavbar(switchLocale);
+
+  /* Reduced motion: the CSS half of the preference only covers CSS animations and
+     transitions, and almost nothing here is either. This snaps every scroll-driven
+     reveal to its finished state so the sections are all VISIBLE rather than stuck
+     at the opacity:0 their timelines start from — without it, honouring the
+     preference would hide the card fan entirely. */
+  settleForReducedMotion();
 }
 
 /* ---------- Language switch ----------
@@ -115,3 +123,8 @@ mountApp();
 
 // Recalculate all pinned/scrubbed triggers after full layout (fonts, images) settles.
 window.addEventListener('load', () => ScrollTrigger.refresh(), { once: true });
+
+/* Orientation changes and the mobile URL bar leave every pin measured against a
+   stale viewport. Registered once for the page's lifetime — it is not per-mount
+   state, so it deliberately sits outside mountApp(). */
+watchViewportChanges();

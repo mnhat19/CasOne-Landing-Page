@@ -20,10 +20,25 @@
 export const ADS_STACK_IMAGE_WIDTH = 941;
 export const ADS_STACK_IMAGE_HEIGHT = 1672;
 
+// Width set per card. 941 is the artwork's native width, so it is the ceiling;
+// 480 covers a 1x desktop media column (~368px) and 720 a 2x phone at full card
+// width. See the sizes attribute in sections/intro.js for how those map.
+const WIDTHS = [480, 720, 941];
+
 export const adsStack = [
-  { key: 'f1-livery', file: 'brand-1-f1-livery.webp', bg: '#000000', fg: '#FFFFFF' },
-  { key: 'airport', file: 'brand-2-airport.webp', bg: '#00a85e', fg: '#FFFFFF' },
-  { key: 'billboard', file: 'brand-3-billboard.webp', bg: '#8e97b7', fg: '#000000' },
-  { key: 'fence-banner', file: 'brand-4-fence-banner.webp', bg: '#C7CBDB', fg: '#000000' },
-  { key: 'subway', file: 'brand-5-subway.webp', bg: '#E3E5ED', fg: '#000000' },
-].map((a) => ({ ...a, src: `/assets/images/brand-stack/${a.file}` }));
+  { key: 'f1-livery', stem: 'brand-1-f1-livery', bg: '#000000', fg: '#FFFFFF' },
+  { key: 'airport', stem: 'brand-2-airport', bg: '#00a85e', fg: '#FFFFFF' },
+  { key: 'billboard', stem: 'brand-3-billboard', bg: '#8e97b7', fg: '#000000' },
+  { key: 'fence-banner', stem: 'brand-4-fence-banner', bg: '#C7CBDB', fg: '#000000' },
+  { key: 'subway', stem: 'brand-5-subway', bg: '#E3E5ED', fg: '#000000' },
+].map((a) => {
+  const url = (w) =>
+    `/assets/images/brand-stack/${a.stem}${w === ADS_STACK_IMAGE_WIDTH ? '' : `-${w}`}.webp`;
+  return {
+    ...a,
+    // `src` stays the native file so a browser ignoring srcset still gets the
+    // full-quality artwork rather than an upscaled thumbnail.
+    src: url(ADS_STACK_IMAGE_WIDTH),
+    srcset: WIDTHS.map((w) => `${url(w)} ${w}w`).join(', '),
+  };
+});

@@ -2,6 +2,7 @@
 // scroll offset — see initTitleNavigation. It is registered once, centrally, in
 // js/gsap.js.
 import { gsap, ScrollTrigger } from '../gsap.js';
+import { readRunway, scrubValue } from '../motion.js';
 import { t } from '../../data/i18n.js';
 import { adsStack, ADS_STACK_IMAGE_WIDTH, ADS_STACK_IMAGE_HEIGHT } from '../../data/adsStack.js';
 import {
@@ -211,8 +212,17 @@ export function renderIntroSections(root) {
                 <p>${adsItems[i].sub}</p>
               </div>
               <div class="brand-card__media">
+                <!-- The media column is 40% of a <=920px card on desktop (~368px)
+                     but the FULL card width once the card stacks to one column on
+                     mobile (<=860px, see section-intro.css). A single 941px file
+                     therefore over-served desktop by ~2.5x and under-described
+                     mobile entirely. The sizes attribute states both cases so a
+                     1x desktop takes the 480w variant (~60KB) and a 2x phone the
+                     720w, instead of every visitor taking the 941w original. -->
                 <img
                   src="${ad.src}"
+                  srcset="${ad.srcset}"
+                  sizes="(max-width: 860px) 92vw, min(368px, 36.8vw)"
                   alt="${adsItems[i].headline}"
                   width="${ADS_STACK_IMAGE_WIDTH}"
                   height="${ADS_STACK_IMAGE_HEIGHT}"
@@ -229,15 +239,6 @@ export function renderIntroSections(root) {
   `;
   root.appendChild(section);
 
-  const liveScreens = [];
-  Object.values(LIVE_SCREEN_SLOTS).forEach(({ attr, render }) => {
-    const slot = section.querySelector(`[${attr}]`);
-    if (!slot) return;
-    const screen = render();
-    slot.replaceWith(screen);
-    liveScreens.push(screen);
-  });
-
   initIntroPhoneAnimation(introTitles.length);
   initMorphTransition1();
   initCardFan();
@@ -245,7 +246,7 @@ export function renderIntroSections(root) {
 
   // Picked up by mountApp() in main.js on the next remount, alongside each live
   // screen's own destroy().
-  section.destroy = watchLiveScreenVisibility(section, liveScreens);
+  section.destroy = watchLiveScreens(section);
 }
 
 /* ---------- Suspend the live screens while they are off-viewport ----------
@@ -267,27 +268,109 @@ export function renderIntroSections(root) {
    so nothing restarts, re-triggers, or jumps: the screens simply carry on from
    where they left off. The 15% margin means they are already running by the time
    any part of the grid is actually visible. */
-function watchLiveScreenVisibility(section, screens) {
+/* The screens are also BUILT lazily, not just paused, because constructing them is
+   the single most expensive thing the page does on the main thread.
+
+   Measured on a 4x-CPU-throttled phone profile: a full synchronous mount costs
+   ~3365ms, and first paint (which is also LCP here — the LCP element is the hero
+   <h1>, not the photo) does not happen until that finishes. These three screens are
+   the bulk of it: ResLink alone emits a 25x25 QR grid as ~400 <rect> elements, and
+   VoicePay builds three Gaussian-blur filter chains. None of it is above the fold —
+   the mockup sits a full viewport down inside a pinned section.
+
+   The phone frame is a fixed-size box and the slots are absolutely positioned
+   inside it, so a slide that is briefly empty cannot shift any layout — CLS is
+   unaffected (measured 0.0015 either way).
+
+   BUILDING and PAUSING need different margins, so they get an observer each.
+   Sharing one was a real regression: a margin generous enough to build ahead of
+   arrival (200%) also reports "visible" while the visitor is still at the top of
+   the page, which resumed all three loops there and gave back the CPU saving that
+   the pausing exists for.
+
+     build  — 150%, one-shot, then disconnects. Construction finishes well before
+              the mockup is on screen, and it never runs again.
+     pause  — 15%, for the page's lifetime. Unchanged from before: the loops run
+              only when the grid is genuinely close to view. */
+function watchLiveScreens(section) {
   const grid = section.querySelector('.intro__grid');
+  const screens = [];
+  let built = false;
+  // Whether the loops SHOULD be running right now, tracked independently of whether
+  // the screens exist yet — the pause observer can fire before the build one, and a
+  // screen built while off-viewport must start paused rather than running.
+  let shouldRun = false;
+
+  const build = () => {
+    if (built) return;
+    built = true;
+    Object.values(LIVE_SCREEN_SLOTS).forEach(({ attr, render }) => {
+      const slot = section.querySelector(`[${attr}]`);
+      if (!slot) return;
+      const screen = render();
+      /* These are reproductions of app chrome: they contain <button>s and labelled
+         rows that look interactive but do nothing. `inert` takes the whole subtree
+         out of the accessibility tree AND out of hit testing, so a screen-reader
+         user swiping through the page no longer walks into a fake payment form, and
+         a stray tap cannot focus anything inside the mockup. The tabindex="-1" on
+         those controls stays as the fallback for browsers without inert. */
+      screen.inert = true;
+      slot.replaceWith(screen);
+      screens.push(screen);
+    });
+    // Apply the current visibility state to the screens that just appeared, so one
+    // built while the grid is still far off-viewport starts held rather than
+    // animating unseen.
+    setPaused(!shouldRun);
+  };
+
   const setPaused = (paused) => screens.forEach((el) => el.setPaused?.(paused));
 
-  if (!grid || typeof IntersectionObserver !== 'function') return () => {};
+  const teardown = () => {
+    // The screens are inside #app, so mountApp()'s walk calls each one's own
+    // destroy(); this only has to release what THIS function owns. Screens that
+    // were never built simply have nothing to release.
+    setPaused(false);
+  };
 
-  const observer = new IntersectionObserver(
+  // No IntersectionObserver (or no grid): build immediately. Degrading to the old
+  // eager behaviour is correct — never building would leave three blank slides.
+  if (!grid || typeof IntersectionObserver !== 'function') {
+    shouldRun = true;
+    build();
+    return teardown;
+  }
+
+  const buildObserver = new IntersectionObserver(
+    (entries) => {
+      if (!entries[entries.length - 1].isIntersecting) return;
+      build();
+      // One-shot: construction can only happen once, so stop observing rather than
+      // re-checking on every subsequent crossing.
+      buildObserver.disconnect();
+    },
+    { rootMargin: '150% 0px' }
+  );
+  buildObserver.observe(grid);
+
+  const pauseObserver = new IntersectionObserver(
     (entries) => {
       // One observed element, so the last entry is the current state.
-      setPaused(!entries[entries.length - 1].isIntersecting);
+      shouldRun = entries[entries.length - 1].isIntersecting;
+      // A no-op while the list is still empty; build() re-applies it on arrival.
+      setPaused(!shouldRun);
     },
     { rootMargin: '15% 0px' }
   );
-  observer.observe(grid);
+  pauseObserver.observe(grid);
 
   return () => {
-    observer.disconnect();
+    buildObserver.disconnect();
+    pauseObserver.disconnect();
     // Leave nothing paused behind: the screens' own destroy() runs separately
     // and a paused timeline that is about to be killed should not be the state
     // anything else observes.
-    setPaused(false);
+    teardown();
   };
 }
 
@@ -321,8 +404,7 @@ function watchLiveScreenVisibility(section, screens) {
    spends watching a screen change — and the handoff gap is governed by the
    FADE ending at the pin's end (see INTRO_FADE_END_FRACTION), not by the pin's
    total length. */
-const INTRO_PIN_VIEWPORTS = 2.2;
-const introPinDistance = () => window.innerHeight * INTRO_PIN_VIEWPORTS;
+const introPinDistance = () => window.innerHeight * readRunway('--intro-pin', 2.2);
 
 /* Where the screen-swap scrub ends. The swap and the morph fade MUST NOT overlap:
    the morph fades the mockup, and while a swap was still running that half-faded
@@ -424,7 +506,7 @@ function initIntroPhoneAnimation(count) {
       // Ends before the morph fade starts (introSwapDistance), not at the pin's
       // end — otherwise the two overlap and the fading slide ghosts.
       end: () => `+=${introSwapDistance()}`,
-      scrub: 0.6,
+      scrub: scrubValue(),
       onUpdate: () => {
         // Read off each slide tween's own EASED progress, so the bold title can
         // only change once the screen it names has really taken over the frame.
@@ -616,7 +698,7 @@ function initMorphTransition1() {
         // fan arriving while the screen is still half-visible.
         start: () => `top top-=${introFadeStartDistance()}`,
         end: () => `top top-=${introFadeEndDistance()}`,
-        scrub: 0.6,
+        scrub: scrubValue(),
         // Silent — a passive fade, communicated entirely by the visual.
       },
     })
@@ -707,7 +789,7 @@ function initCardFan() {
       // and then simply holds, so there is a clear readable beat on the completed
       // deck before the pin releases and the page moves on.
       end: () => `+=${document.getElementById('card-fan-section').offsetHeight * 0.45}`,
-      scrub: 0.6,
+      scrub: scrubValue(),
       // Silent — the fan unrolling is a passive scroll effect.
     },
   });
@@ -866,7 +948,7 @@ function init2dAdsStack(count) {
       // the animation coincide with the frame the pin lets go.
       end: () =>
         `+=${document.getElementById('brand-stack-section').offsetHeight - window.innerHeight}`,
-      scrub: 0.6,
+      scrub: scrubValue(),
       // The timeline is (count-1) transitions + AD_STACK_HOLD units long, and
       // ScrollTrigger maps that whole length across the range above — so the hold
       // consumes real scroll distance at the end, keeping the finished deck pinned

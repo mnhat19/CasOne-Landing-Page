@@ -1,4 +1,5 @@
 import { gsap } from '../gsap.js';
+import { readRunway, scrubValue, allowDecorativeLoops } from '../motion.js';
 import { t } from '../../data/i18n.js';
 import { bankLogos } from '../../data/banks.js';
 import { detectPlatform } from '../platform.js';
@@ -160,6 +161,13 @@ function renderMarquee(section) {
   });
   measure();
 
+  /* Purely decorative: the same fifteen logos scroll past forever and convey
+     nothing the static row does not. Under reduced motion the row is left
+     stationary rather than animated slowly — a per-frame transform is also this
+     section's only continuous main-thread work, so skipping registration (rather
+     than registering a no-op tick) is what actually returns the frame budget. */
+  if (!allowDecorativeLoops()) return () => {};
+
   const tick = (_time, deltaMs) => {
     if (!setWidth) return;
     x -= (SPEED * deltaMs) / 1000;
@@ -224,8 +232,8 @@ function initHeroAnimations() {
         // scale there means the card finishes growing while still stuck — nothing
         // animates after the panel lets go, and there is no long stall at full
         // size before it does.
-        end: () => `+=${window.innerHeight * 0.45}`,
-        scrub: 0.6,
+        end: () => `+=${window.innerHeight * readRunway('--hero-grow', 0.45)}`,
+        scrub: scrubValue(),
       },
     })
     .to(card, { scale: 1, borderRadius: 0, ease: 'none' }, 0)

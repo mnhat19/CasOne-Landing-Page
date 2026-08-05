@@ -58,6 +58,7 @@ src/
     casCard.js                CasCard vector paths, lifted from the design template
   js/
     gsap.js                   the ONE place GSAP plugins are registered
+    motion.js                 motion policy: reduced-motion, scrub, runway tokens, rotation
     screenLoop.js             caret blink + type-in, shared by the live screens
     platform.js               android / ios / desktop heuristic
     androidRelease.js         resolves the latest APK URL from the GitHub API
@@ -88,10 +89,10 @@ every element that has one before clearing the DOM. If you add such a component,
 add its `destroy()` too — the failure mode is silent and cumulative (one leaked
 copy of the animation per language switch, forever).
 
-The three live screens additionally expose `setPaused(bool)`. An
-`IntersectionObserver` on `.intro__grid` (see `watchLiveScreenVisibility` in
-`sections/intro.js`) holds them while the phone mockup is off-viewport, which is
-most of the page — VoicePay alone otherwise keeps five blurred layers repainting
+The three live screens additionally expose `setPaused(bool)`. Two
+`IntersectionObserver`s on `.intro__grid` (see `watchLiveScreens` in
+`sections/intro.js`) build them lazily and hold them while the phone mockup is
+off-viewport, which is most of the page — VoicePay alone otherwise keeps five blurred layers repainting
 every frame, in parallel with every scroll-driven scrub, for the entire session.
 Note that MoneyDrop's recipient notification is deliberately _excluded_: it is a
 `position: fixed` element in viewport space, so freezing it mid-flight could park
@@ -121,6 +122,86 @@ Consequence: nothing may make an ancestor of a sticky element a scroll container
 `overflow-x: hidden` computes to `overflow: hidden auto`, which silently kills
 stickiness — this is why `.hero-imagegrow` uses `overflow-x: clip` and why
 neither `<html>` nor `<body>` sets `overflow-x` at all.
+
+### Mobile is a separate design, not a scaled-down desktop
+
+Everything mobile-specific lives inside media queries, so **the desktop cascade is
+untouched by construction** — no desktop declaration was edited. That is verified,
+not assumed: the parity harness compares 56 selectors' geometry, colour, type and
+transforms across 15 scroll positions at 1920/1440/1280/1024/900/820/768px and
+reports byte-identical results.
+
+**Breakpoints.** `767px` is the phone band (just below the 768px target width, where
+the desktop navbar is still the right presentation). `480px` and `360px` tighten the
+gutter and headline further. Short landscape is keyed on
+`(orientation: landscape) and (max-height: 520px)` — in landscape, height is the
+scarce axis, not width.
+
+**Touch targets are keyed on POINTER, not width.** A 768px iPad keeps the desktop
+navbar but is still finger-operated, so `@media (hover: none) and (pointer: coarse)`
+grows the hit boxes there too. Every such rule adds padding or `min-height` to an
+inline-flex box, so the visible text never moves and a narrow _desktop_ window keeps
+its compact geometry (WCAG 2.5.8 asks 24px of a fine pointer, already met).
+
+**Every `:hover` is gated behind `(hover: hover) and (pointer: fine)`.** On a touch
+screen `:hover` latches after a tap and stays applied — an ungated rule left links
+looking permanently hovered, and for `.intro__title-item` it fought the active-slide
+styling outright. `:focus-visible` is deliberately _not_ gated (keyboard users exist
+on every device), and `:active` states were added to replace the feedback that
+gating removed.
+
+**Section runways are tokens** (`--hero-run`, `--fan-run`, `--brand-run`,
+`--intro-pin`, `--hero-grow`). CSS uses them for section height and the JS reads the
+same properties via `readRunway()` for its ScrollTrigger distances, so the reserved
+page height and the timeline mapped across it can never drift apart. Retuning mobile
+pacing is a one-line token change. The page went 13.6 → 10.4 viewports on a phone.
+
+**`svh` for the hero, `vh` for the pins.** `100vh` is the viewport with the URL bar
+_retracted_, so a `vh`-derived hero box is taller than what is on screen at load —
+which pushed the CTA below the fold. The hero uses `svh` (smallest viewport) so the
+headline, CTA and card peek are guaranteed visible. The pinned panels keep `vh` on
+purpose: `svh`/`dvh` change value as the toolbar collapses, and ScrollTrigger
+measures those panels once per refresh, so a shifting unit there would desync every
+pin from its spacer. `vh` is stable through a toolbar collapse.
+
+**Safe area.** `viewport-fit=cover` was set but no `env(safe-area-inset-*)` was ever
+consumed, so content sat under the notch and the home indicator. `--gutter` now
+resolves through `max(gutter, safe-inset)` — growing only where the hardware needs
+it rather than double-padding every phone.
+
+**Rotation preserves the reading position**, not the pixel offset, because the mobile
+tokens change every section's height. This needs the scroll position sampled
+_continuously_: the browser has already zeroed `scrollY` by the time the resize event
+fires (measured 4751 → 0), so `watchViewportChanges()` samples on a passive,
+rAF-throttled scroll listener and guards that sample against mid-rotation writes.
+Restoring is gated to coarse pointers so desktop window-dragging behaves as before.
+
+**Reduced motion has a JS half.** The CSS block only ever governed CSS animations
+and transitions, and almost nothing here is either — the preference was effectively
+ignored. `js/motion.js` now also stops the marquee and all three phone-screen loops,
+collapses the scrub, and `settleForReducedMotion()` snaps every scroll reveal to its
+end state so sections stay _visible_ rather than stuck at the `opacity: 0` their
+timelines start from.
+
+**The live phone screens are built lazily.** Measured on a 4x-CPU-throttled phone, a
+full synchronous mount costs ~3365ms and first paint cannot happen until it
+finishes — and the LCP element on mobile is the hero `<h1>`, not the photo. Deferring
+their construction (ResLink alone emits ~400 `<rect>`s) took **LCP from 9688ms to
+5952ms**. Build and pause use _separate_ observers on purpose: one margin generous
+enough to build ahead of arrival (150%) also reports "visible" at the top of the
+page, which would resume all three loops there and give back the saving.
+
+Measured on a 390×844 @2x phone profile, 4x CPU throttle, ~1.6Mbps:
+
+|                        | before         | after        |
+| ---------------------- | -------------- | ------------ |
+| bytes to first paint   | 3897 KB        | **767 KB**   |
+| bytes, full page       | 14002 KB       | **1558 KB**  |
+| LCP                    | 16804 ms       | **5952 ms**  |
+| load event             | 33326 ms       | **16658 ms** |
+| page height            | 13.6 viewports | **10.4**     |
+| CLS                    | 0.0012         | 0.0015       |
+| tap targets under 44px | 14             | **0**        |
 
 ### Section 2.2 must not be named after advertising
 

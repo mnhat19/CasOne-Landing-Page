@@ -19,11 +19,81 @@
   width: 100%;
   max-width: var(--container-max);
   margin-inline: auto;
-  padding-inline: var(--space-md);
+  /* Matches .container so the logo lines up with every section below it, and
+     clears a landscape notch on the side the cutout is actually on. */
+  padding-left: max(var(--gutter), var(--safe-l));
+  padding-right: max(var(--gutter), var(--safe-r));
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: var(--space-sm);
+}
+
+/* At desktop widths this wrapper is transparent to layout: `display: contents`
+   hands .navbar__links and .navbar__right straight to .navbar__inner's own
+   3-column grid, so the bar lays out exactly as it did before this element
+   existed. It only becomes a real box in the mobile sheet. */
+.navbar__menu {
+  display: contents;
+}
+
+/* The hamburger. Hidden at desktop widths and given `display: none` rather than
+   visibility/opacity so it leaves the tab order and the accessibility tree
+   entirely — a focusable control for a menu that is not the current presentation
+   would be a keyboard trap on desktop. */
+.navbar__toggle {
+  display: none;
+  justify-self: end;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -0.5rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-ink);
+  border-radius: var(--radius-sm);
+}
+
+.navbar__toggle-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  width: 22px;
+  height: 22px;
+}
+
+.navbar__toggle-bar {
+  display: block;
+  width: 100%;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  /* Transform + opacity only, so the morph to the close icon composites without
+     layout or paint work on a low-end GPU. */
+  transition:
+    transform 0.28s var(--ease-standard),
+    opacity 0.18s linear;
+}
+
+/* Hamburger -> X. The outer bars rotate about the centre after translating onto
+   it; the middle bar fades. */
+.navbar[data-menu-open="true"] .navbar__toggle-bar:nth-child(1) {
+  transform: translateY(7px) rotate(45deg);
+}
+
+.navbar[data-menu-open="true"] .navbar__toggle-bar:nth-child(2) {
+  opacity: 0;
+}
+
+.navbar[data-menu-open="true"] .navbar__toggle-bar:nth-child(3) {
+  transform: translateY(-7px) rotate(-45deg);
+}
+
+.navbar__scrim {
+  display: none;
 }
 
 .navbar__logo {
@@ -70,12 +140,25 @@
   transition: transform 0.3s var(--ease-standard);
 }
 
-.navbar__link:hover,
+/* Hover effects are gated on a device that can actually hover. On a touch screen
+   :hover latches after a tap and stays applied until the next tap elsewhere, so an
+   ungated rule leaves a link looking permanently "hovered" — and for
+   .intro__title-item it fought the active-slide styling outright. Focus-visible is
+   NOT gated: keyboard users exist on every device. */
+@media (hover: hover) and (pointer: fine) {
+  .navbar__link:hover {
+    color: var(--cas-green);
+  }
+
+  .navbar__link:hover::after {
+    transform: scaleX(1);
+  }
+}
+
 .navbar__link:focus-visible {
   color: var(--cas-green);
 }
 
-.navbar__link:hover::after,
 .navbar__link:focus-visible::after {
   transform: scaleX(1);
 }
@@ -101,12 +184,20 @@
   transition: transform 0.3s var(--ease-standard);
 }
 
-.link-underline:hover,
+@media (hover: hover) and (pointer: fine) {
+  .link-underline:hover {
+    color: var(--cas-green);
+  }
+
+  .link-underline:hover::after {
+    transform: scaleX(1);
+  }
+}
+
 .link-underline:focus-visible {
   color: var(--cas-green);
 }
 
-.link-underline:hover::after,
 .link-underline:focus-visible::after {
   transform: scaleX(1);
 }
@@ -150,14 +241,197 @@
   cursor: default;
 }
 
-@media (max-width: 720px) {
-  .navbar__links {
-    display: none;
+/* ===================== MOBILE NAVIGATION =====================
+   Below 768px the four links move from the bar into a sheet that drops from under
+   it. The list itself is the SAME <ul> — nothing is duplicated — so there is one
+   set of anchors in the accessibility tree and the tab order at every width.
+
+   Previously this breakpoint just did `display: none` on .navbar__links, which
+   removed the site's entire navigation on every phone with nothing in its place.
+
+   768px (not the old 720px) so the band lines up with the token overrides in
+   tokens.css and with the 768px target width, where the desktop bar is still the
+   correct presentation. */
+@media (max-width: 767px) {
+  /* The bar is pinned so navigation stays reachable through a 13-viewport page
+     instead of only at the very top. `position: fixed` rather than sticky:
+     .navbar is a sibling of #app, and a sticky element resolves against its own
+     parent's scroll travel — as a direct child of <body> it would unstick
+     immediately. Fixed also keeps it out of the flow entirely, so it cannot
+     participate in (or be clipped by) any of the pinned sections below. */
+  .navbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    /* Above every pinned section and the GSAP pin-spacers they create. */
+    z-index: 900;
+    height: auto;
+    min-height: var(--navbar-h);
+    /* Clears the status bar / notch in portrait without the bar's own content
+       moving on devices that have no inset. */
+    padding-top: var(--safe-t);
+    /* Cheap frosted bar: the hero, the black intro and the white brand stack all
+       scroll under it, so an opaque fill would read as a hard band across each
+       handoff. backdrop-filter is GPU-composited and applies to one small,
+       fixed-size box, which is affordable even on low-end mobile — unlike the
+       full-width blurred layers elsewhere on the page. */
+    background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+    backdrop-filter: saturate(1.4) blur(12px);
+    -webkit-backdrop-filter: saturate(1.4) blur(12px);
   }
+
+  /* #app must start below the fixed bar, which no longer occupies flow height. */
+  #app {
+    padding-top: calc(var(--navbar-h) + var(--safe-t));
+  }
+
   .navbar__inner {
+    /* logo | toggle. The language toggle moves into the sheet, so the bar keeps
+       only the two controls that must always be one tap away. */
     grid-template-columns: 1fr auto;
+    min-height: var(--navbar-h);
+  }
+
+  .navbar__toggle {
+    display: flex;
+  }
+
+  /* The sheet. Collapsed by max-height rather than display:none so opening it can
+     animate, and so the links stay in the DOM for the accessibility tree. It is
+     `visibility: hidden` while closed, which — unlike opacity alone — also takes
+     the anchors out of the tab order, so a keyboard user cannot focus an
+     invisible link. */
+  .navbar__menu {
+    display: block;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    padding: 0 max(var(--gutter), var(--safe-l)) 0 max(var(--gutter), var(--safe-r));
+    background: var(--color-bg);
+    border-bottom: 1px solid transparent;
+    overflow: hidden;
+    max-height: 0;
+    visibility: hidden;
+    transition:
+      max-height 0.32s var(--ease-standard),
+      visibility 0.32s;
+  }
+
+  .navbar[data-menu-open="true"] .navbar__menu {
+    /* A generous ceiling, not a measured height: the sheet holds four links plus
+       the language toggle in either locale, and animating to a fixed value avoids
+       a JS measurement pass on every open. Overflow is hidden, so a taller cap
+       cannot leak. */
+    max-height: 22rem;
+    visibility: visible;
+    border-bottom-color: var(--color-border);
+  }
+
+  /* Stacked, full-width rows. Each row is its own tap target spanning the sheet,
+     which is far easier to hit with a thumb than centre-aligned inline text. */
+  .navbar__links {
+    justify-self: stretch;
+    flex-direction: column;
+    gap: 0;
+    padding-block: 0.25rem;
+  }
+
+  .navbar__link {
+    display: flex;
+    align-items: center;
+    /* 52px comfortably clears the 44px minimum with the row divider included. */
+    min-height: 52px;
+    padding: 0;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+
+  .navbar__links li + li .navbar__link {
+    border-top: 1px solid var(--color-border);
+  }
+
+  /* The centre-out underline is a desktop affordance that reads as a stray line
+     under a full-width row; the row's own press state replaces it. */
+  .navbar__link::after {
+    content: none;
+  }
+
+  .navbar__link:active {
+    background: color-mix(in srgb, var(--color-ink) 6%, transparent);
+  }
+
+  .navbar__right {
+    justify-self: stretch;
+    padding-block: 0.875rem 1.125rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .navbar__scrim {
+    display: block;
+    position: fixed;
+    /* Starts below the bar so the toggle stays tappable while the sheet is open. */
+    inset: calc(var(--navbar-h) + var(--safe-t)) 0 0 0;
+    z-index: -1;
+    background: transparent;
+  }
+
+  .navbar__logo-mark {
+    /* Was 112px inside an 88px bar — the logo overflowed its own container by
+       24px and spent 13% of a small viewport on chrome. */
+    height: calc(var(--navbar-h) - 18px);
+  }
+
+  /* Bigger, evenly-sized language pills; 44px tall to meet the touch minimum. */
+  .lang-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+    max-width: 15rem;
+  }
+
+  .lang-toggle__btn {
+    min-height: 44px;
+    padding-inline: 0;
+    font-size: 0.95rem;
   }
 }
+
+/* ---------- Touch-target expansion ----------
+   Keyed on POINTER, not width. A 768px iPad portrait keeps the desktop navbar (the
+   right presentation for its width) but is still operated by a finger, so it needs
+   finger-sized targets — a width query alone left the 768px case with 32px nav
+   links. Conversely a 700px-wide desktop window keeps its compact geometry,
+   because WCAG 2.5.8 asks 24px of a fine pointer and that is already met.
+
+   Every rule here grows the HIT BOX without moving the visible text: the extra
+   height comes from padding or min-height on an inline-flex box, so nothing
+   reflows and desktop is provably untouched (it never matches this query). */
+@media (hover: none) and (pointer: coarse) {
+  .lang-toggle__btn {
+    min-height: 44px;
+  }
+
+  /* The logo is a link to #hero; it was a 42px-tall target. */
+  .navbar__logo {
+    min-height: 44px;
+  }
+
+  /* Only applies where the links are still the desktop inline row — the mobile
+     sheet already gives them 52px rows of its own. */
+  .navbar__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+/* The old `@media (max-width: 720px)` block that lived here set
+   `.navbar__links { display: none }` and collapsed the bar to two columns. Both
+   are now handled by the 767px mobile-navigation block above, which shows the
+   links in a sheet instead of removing them. */
 
 /* ---------- Shared CTA hover ----------
    Used by every call-to-action on the page (hero, download section) so they all
@@ -180,13 +454,27 @@
   color: #fff;
   transition:
     background-color var(--cta-dur) var(--ease-standard),
-    color var(--cta-dur) var(--ease-standard);
+    color var(--cta-dur) var(--ease-standard),
+    transform 0.12s ease-out;
 }
 
-.cta-fill:hover,
+@media (hover: hover) and (pointer: fine) {
+  .cta-fill:hover {
+    background: #fff;
+    color: var(--color-ink);
+  }
+}
+
 .cta-fill:focus-visible {
   background: #fff;
   color: var(--color-ink);
+}
+
+/* Touch needs its own press feedback: with :hover gated off there would otherwise
+   be no acknowledgement between tap and navigation, which reads as a dead button
+   on a slow connection. A scale nudge composites and cannot reflow the pill. */
+.cta-fill:active {
+  transform: scale(0.97);
 }
 
 /* The Android and iOS glyphs are pure WHITE artwork on transparency (drawn for
@@ -198,7 +486,12 @@
   transition: filter var(--cta-dur) var(--ease-standard);
 }
 
-.cta-fill:hover img,
+@media (hover: hover) and (pointer: fine) {
+  .cta-fill:hover img {
+    filter: invert(1);
+  }
+}
+
 .cta-fill:focus-visible img {
   filter: invert(1);
 }

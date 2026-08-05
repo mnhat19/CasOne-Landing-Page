@@ -90,5 +90,104 @@
   /* Motion */
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
 
+  /* ---------- Scroll runway ----------
+     How much page height each scroll-driven section reserves, in viewports. These
+     are read by BOTH the CSS (section heights) and the JS (ScrollTrigger end
+     distances, via getComputedStyle — see readRunway() in js/motion.js), so the
+     two can never fall out of step. That coupling is why they are tokens rather
+     than literals: the mobile overrides below retune the pacing in one place and
+     the timelines follow automatically.
+
+     Desktop values are the existing measured ones, unchanged:
+       hero-run  1.45 -> .hero-imagegrow is 145vh
+       hero-grow 0.45 -> the scale tween ends 0.45 viewports in
+       fan-run   1.75 -> .card-fan-section is 175vh
+       brand-run 4.00 -> .brand-stack-section is 400vh
+       intro-pin 2.20 -> INTRO_PIN_VIEWPORTS */
+  --hero-run: 1.45;
+  --hero-grow: 0.45;
+  --fan-run: 1.75;
+  --brand-run: 4;
+  --intro-pin: 2.2;
+
   color-scheme: light;
+}
+
+/* ===================== MOBILE TOKEN OVERRIDES =====================
+   Everything mobile-specific lives inside media queries so the desktop cascade
+   is provably untouched — no desktop declaration above is edited.
+
+   767px is the phone/small-tablet-portrait band: it sits just below the 768px
+   target width (where the desktop navbar is still shown) and just above the
+   720px navbar breakpoint that already existed. */
+@media (max-width: 767px) {
+  :root {
+    /* Type. The desktop clamps floor out at 2.5rem/1.75rem, which was set for
+       wide viewports and is simply too large below ~420px: --fs-h1 rendered 40px
+       at 320px, giving the pre-line hero headline ~7 characters a line. These
+       mobile clamps re-floor the same curves for small screens and are capped so
+       they meet the desktop values continuously at the breakpoint (at 767px:
+       h1 = 1.5rem + 4.4vw = 57.7px vs desktop 1.8rem + 3vw = 51.8px, so h1 is
+       capped at 3.25rem = 52px to hand over without a jump). */
+    --fs-h1: clamp(1.95rem, 1.5rem + 4.4vw, 3.25rem);
+    --fs-h2: clamp(1.5rem, 1.2rem + 2.2vw, 2.125rem);
+    --fs-body: clamp(1rem, 0.97rem + 0.35vw, 1.0625rem);
+
+    /* Spacing. The desktop rhythm (4rem/6rem section padding) is ~19% of a
+       390px-wide viewport's height per band, which reads as dead space on a
+       phone. Tightened proportionally, keeping the same ratios between steps so
+       the vertical rhythm stays recognisable. */
+    --space-lg: 2rem;
+    --space-xl: 2.75rem;
+    --space-2xl: 3.5rem;
+
+    /* Layout. The 88px navbar with a 112px logo inside it spent 13% of a small
+       viewport on chrome, and the logo overflowed the bar by 24px. Both shrink
+       together so the bar contains its own logo again. */
+    --navbar-h: 60px;
+    --hero-stack-peek: 72px;
+    --stack-tag-h: clamp(72px, 24vw, 110px);
+
+    /* Runway. 13.6 viewports of scroll on a phone is a lot of thumb travel for
+       the same content, and every pinned viewport is a viewport of scrubbed
+       animation that a mid-range device has to composite. Trimmed where the
+       motion has slack rather than uniformly: the brand deck's 4 viewports were
+       ~75vh per card handoff (55% motion / 45% dwell), which still leaves a
+       readable dwell at 2.6. */
+    --hero-run: 1.2;
+    --hero-grow: 0.34;
+    --fan-run: 1.35;
+    --brand-run: 2.6;
+    --intro-pin: 1.7;
+  }
+}
+
+@media (max-width: 480px) {
+  :root {
+    --gutter: 1.25rem;
+    --space-2xl: 3rem;
+  }
+}
+
+@media (max-width: 360px) {
+  :root {
+    /* 320-360px is the floor of the range. The gutter tightens once more so the
+       content measure does not collapse, and the h1 floor drops a step further —
+       at 320px the headline is 31.2px, which keeps "Không cần chạm" on one line. */
+    --gutter: 1rem;
+    --fs-h1: clamp(1.8rem, 1.35rem + 4.4vw, 2.4rem);
+  }
+}
+
+/* Short landscape (phone rotated). Height is the scarce axis here, not width, so
+   the vertical rhythm compresses hard while type stays put — shrinking text in
+   landscape would just make it unreadable at arm's length. */
+@media (orientation: landscape) and (max-height: 520px) {
+  :root {
+    --navbar-h: 52px;
+    --hero-stack-peek: 48px;
+    --stack-tag-h: clamp(56px, 12vh, 88px);
+    --space-xl: 2rem;
+    --space-2xl: 2.5rem;
+  }
 }

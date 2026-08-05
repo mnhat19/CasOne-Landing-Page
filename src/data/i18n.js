@@ -17,6 +17,10 @@ export const locales = {
       feature: 'Tính năng',
       download: 'Tải xuống',
       faq: 'Câu hỏi',
+      // Accessible names for the mobile menu button and the language group. Not
+      // visible copy — they are read by assistive tech only.
+      menuLabel: 'Mở menu điều hướng',
+      langLabel: 'Chọn ngôn ngữ',
     },
     hero: {
       headline: 'Không cần chạm\nnên không phải chờ.',
@@ -211,6 +215,8 @@ export const locales = {
       feature: 'Features',
       download: 'Download',
       faq: 'FAQ',
+      menuLabel: 'Open navigation menu',
+      langLabel: 'Select language',
     },
     hero: {
       headline: 'No touching,\nso no waiting.',

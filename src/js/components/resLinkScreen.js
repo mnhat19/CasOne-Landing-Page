@@ -1,4 +1,5 @@
 import { gsap } from '../gsap.js';
+import { allowDecorativeLoops } from '../motion.js';
 import { initCaretBlink, typeInto } from '../screenLoop.js';
 import { t } from '../../data/i18n.js';
 
@@ -230,6 +231,12 @@ function qrSvg() {
 
 function initLoop(root, d) {
   const q = (sel) => root.querySelector(sel);
+  /* Every animation below is decorative, infinite, and the page's only continuous
+     CPU/GPU load. Under reduced motion none of it starts: the screen still renders
+     its static first frame, so the mockup is never blank — it simply stops moving.
+     This is also what makes the page cheap on a battery-saving device, since iOS
+     Low Power Mode users commonly have the preference set. */
+  if (!allowDecorativeLoops()) return { destroy: () => {}, pause: () => {}, resume: () => {} };
 
   const sheetDim = q('.reslink-screen__sheet-dim');
   const dialogDim = q('.reslink-screen__dialog-dim');
