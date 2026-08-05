@@ -122,6 +122,34 @@ Consequence: nothing may make an ancestor of a sticky element a scroll container
 stickiness — this is why `.hero-imagegrow` uses `overflow-x: clip` and why
 neither `<html>` nor `<body>` sets `overflow-x` at all.
 
+### Section 2.2 must not be named after advertising
+
+The brand-placement deck uses `.brand-card` / `.brand-stack-section` and its
+artwork lives at `/assets/images/brand-stack/brand-N-*.webp`. **Do not rename any
+of that back to `ad-card` / `ads-stack-*`.**
+
+EasyList — the default filter list in uBlock Origin, AdBlock Plus, AdGuard and
+Brave Shields — ships the generic, site-agnostic cosmetic rule `##.ad-card`. It
+applies `display: none !important` to every `.ad-card` on every site. Under the
+old class name this section rendered as **blank white space** for every visitor
+running a blocker: the section box was present (it has a white background) but all
+five cards were hidden. Verified by injecting that one rule: the old naming drops
+to 0 of 5 cards visible, the current naming stays at 5 of 5.
+
+It looked fine in local development purely because blockers don't filter
+`localhost`, which is what made it survive review for so long.
+
+The cards advertise CasOne, so ad vocabulary is the natural thing to reach for
+here. Reach for `brand-` instead. Internal JS identifiers (`AD_STACK_PEEK`,
+`init2dAdsStack`, the `adsStack` data module, the `adsStack` i18n key) are
+unaffected — filter lists only ever see the rendered DOM and network requests,
+never bundled identifiers.
+
+Worth re-running the same check whenever a new section lands: match every class,
+id and asset path against the generic (non-domain-scoped) rules in EasyList,
+EasyPrivacy and the uBlock lists. `banner`, `sponsor`, `promo`, `popup` and
+`newsletter` are the other common tokens that get hidden this way.
+
 ### Images
 
 Everything lives in `public/assets/images/` and is referenced by absolute URL, so

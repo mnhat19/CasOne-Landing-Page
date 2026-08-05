@@ -18,7 +18,7 @@ import { renderMoneyDropScreen } from '../components/moneyDropScreen.js';
 import { renderVoicePayScreen } from '../components/voicePayScreen.js';
 import { renderResLinkScreen } from '../components/resLinkScreen.js';
 // No audio import: every effect in this file is scroll-driven, passive motion
-// (screen swaps, morph fades, card fan unroll, ad-card stacking) which already
+// (screen swaps, morph fades, card fan unroll, brand-card stacking) which already
 // communicates through the animation itself — see soundConfig.js §audit for why
 // none of it is sonified in v2.
 
@@ -199,18 +199,18 @@ export function renderIntroSections(root) {
       </div>
     </section>
 
-    <section class="ads-stack-section" id="ads-stack-section">
-      <div class="ads-stack-section__pin">
-        <div id="ads-stack-cards">
+    <section class="brand-stack-section" id="brand-stack-section">
+      <div class="brand-stack-section__pin">
+        <div id="brand-stack-cards">
           ${adsStack
             .map(
               (ad, i) => `
-            <div class="ad-card" data-index="${i}" style="z-index:${i}; background:${ad.bg}; color:${ad.fg}">
-              <div class="ad-card__copy">
+            <div class="brand-card" data-index="${i}" style="z-index:${i}; background:${ad.bg}; color:${ad.fg}">
+              <div class="brand-card__copy">
                 <h3>${adsItems[i].headline}</h3>
                 <p>${adsItems[i].sub}</p>
               </div>
-              <div class="ad-card__media">
+              <div class="brand-card__media">
                 <img
                   src="${ad.src}"
                   alt="${adsItems[i].headline}"
@@ -812,7 +812,7 @@ const AD_STACK_HOLD = 1;
 const AD_STACK_MOVE = 0.55;
 
 function init2dAdsStack(count) {
-  const cards = gsap.utils.toArray('.ad-card');
+  const cards = gsap.utils.toArray('.brand-card');
   if (!cards.length) return;
 
   const cardHeight = () => cards[0].getBoundingClientRect().height || 1;
@@ -845,13 +845,13 @@ function init2dAdsStack(count) {
   gsap.set(cards[0], { yPercent: 0, y: () => offsetFor(0), scale: 1 });
   gsap.set(cards.slice(1), { yPercent: 0, y: parkY, scale: 1 });
 
-  // Clamped to the sticky pin's actual stuck window (see .ads-stack-section CSS).
+  // Clamped to the sticky pin's actual stuck window (see .brand-stack-section CSS).
   // A plain 'bottom bottom' would keep tweening cards after the pin had already
   // released and begun scrolling away, stranding the stack mid-transition in dead
   // space; ending short of that keeps every frame of the animation on a pinned deck.
   const tl = gsap.timeline({
     scrollTrigger: {
-      trigger: '#ads-stack-section',
+      trigger: '#brand-stack-section',
       start: 'top top',
       // Explicit px, computed from the section's real height. This was
       // 'bottom bottom-=100vh': ScrollTrigger's start/end offset syntax resolves
@@ -861,18 +861,18 @@ function init2dAdsStack(count) {
       // screen while the tail of the section went by (measured at 460vh: all cards
       // landed by 58% of the section, and by 94% the deck sat at top:-512).
       //
-      // The sticky pin (see .ads-stack-section__pin) stays stuck for exactly
+      // The sticky pin (see .brand-stack-section__pin) stays stuck for exactly
       // (sectionHeight - 100vh), so ending the scrub there makes the last frame of
       // the animation coincide with the frame the pin lets go.
       end: () =>
-        `+=${document.getElementById('ads-stack-section').offsetHeight - window.innerHeight}`,
+        `+=${document.getElementById('brand-stack-section').offsetHeight - window.innerHeight}`,
       scrub: 0.6,
       // The timeline is (count-1) transitions + AD_STACK_HOLD units long, and
       // ScrollTrigger maps that whole length across the range above — so the hold
       // consumes real scroll distance at the end, keeping the finished deck pinned
       // instead of letting it drift off as the last card lands.
       invalidateOnRefresh: true,
-      // Silent — the ad-card stacking is passive scroll motion.
+      // Silent — the brand-card stacking is passive scroll motion.
     },
   });
 

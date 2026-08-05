@@ -1,5 +1,11 @@
-// Section 2.2 — real "CasOne in the wild" ad placement photos
-// /public/assets/images/ads-stack
+// Section 2.2 — real "CasOne in the wild" brand-placement photos
+// /public/assets/images/brand-stack
+//
+// The directory and filenames say `brand-`, not `ad-`, on purpose: ad-blocker
+// filter lists carry generic `/ad-` and `/ads-` path rules, and the rendered
+// cards hit EasyList's `##.ad-card` under their old class name. See the long
+// note above .brand-stack-section in styles/section-intro.css before renaming
+// anything here.
 // Each card carries its own surface + text colour, applied in deck order. The
 // pairs run light-on-dark first, then progressively lighter dark-on-light, so the
 // five cards read as one graded set rather than unrelated slides.
@@ -15,9 +21,9 @@ export const ADS_STACK_IMAGE_WIDTH = 941;
 export const ADS_STACK_IMAGE_HEIGHT = 1672;
 
 export const adsStack = [
-  { key: 'f1-livery', file: 'ad-1-f1-livery.webp', bg: '#000000', fg: '#FFFFFF' },
-  { key: 'airport', file: 'ad-2-airport.webp', bg: '#00a85e', fg: '#FFFFFF' },
-  { key: 'billboard', file: 'ad-3-billboard.webp', bg: '#8e97b7', fg: '#000000' },
-  { key: 'fence-banner', file: 'ad-4-fence-banner.webp', bg: '#C7CBDB', fg: '#000000' },
-  { key: 'subway', file: 'ad-5-subway.webp', bg: '#E3E5ED', fg: '#000000' },
-].map((a) => ({ ...a, src: `/assets/images/ads-stack/${a.file}` }));
+  { key: 'f1-livery', file: 'brand-1-f1-livery.webp', bg: '#000000', fg: '#FFFFFF' },
+  { key: 'airport', file: 'brand-2-airport.webp', bg: '#00a85e', fg: '#FFFFFF' },
+  { key: 'billboard', file: 'brand-3-billboard.webp', bg: '#8e97b7', fg: '#000000' },
+  { key: 'fence-banner', file: 'brand-4-fence-banner.webp', bg: '#C7CBDB', fg: '#000000' },
+  { key: 'subway', file: 'brand-5-subway.webp', bg: '#E3E5ED', fg: '#000000' },
+].map((a) => ({ ...a, src: `/assets/images/brand-stack/${a.file}` }));
