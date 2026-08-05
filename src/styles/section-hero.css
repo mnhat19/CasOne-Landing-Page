@@ -1,0 +1,280 @@
+/* ===== SECTION 1 — Hero =====
+   The hero copy block: centered in the space above the stack.
+
+   Height accounts for how the stack below actually renders. Its sticky panel is
+   a full 100vh box, but the card inside starts at scale 0.35 anchored to the
+   panel's BOTTOM — so the card's visible top edge sits 65vh down inside that
+   panel, not at its top. Reserving `100vh - navbar - peek` alone would therefore
+   hide the card entirely on load (its visible part would begin a full 65vh below
+   the fold). Subtracting the card's own dead space (65vh) from the panel's
+   contribution is what makes exactly --hero-stack-peek px of the card peek in.
+
+   overflow: hidden as a safety net — if headline/CTA content needs more room
+   than this budget at an extreme viewport it clips, rather than silently
+   pushing the stack back down out of view. */
+.hero {
+  position: relative;
+  height: calc(100vh - var(--navbar-h) - var(--hero-stack-peek));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Was `justify-content: center` alone — the headline centered too close
+     under the navbar (no visible top-side breathing room) since this box's
+     own height already has the navbar height subtracted. A small explicit
+     top padding nudges the headline down without needing to also grow the
+     box height (which would push the image-grow card lower in turn). */
+  justify-content: center;
+  padding-top: var(--space-xl);
+  text-align: center;
+  background: var(--color-bg);
+  overflow: hidden;
+}
+
+.hero__headline {
+  font-size: var(--fs-h1);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  white-space: pre-line;
+  max-width: 20ch;
+}
+
+/* Colour and hover behaviour come from the shared .cta-fill class (see
+   global-components.css). This rule deliberately does NOT set background or
+   color: both stylesheets have equal specificity, and section-hero.css is
+   imported after global-components.css, so declarations here would win the
+   cascade and silently kill the shared hover state. */
+.hero__cta {
+  margin-top: var(--space-lg);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  padding: 0.9rem 1.75rem;
+  border-radius: 999px;
+}
+
+/* ---- Hero -> 1.1 image-grow transition ----
+   Tag + image live in one shared black card (ref: PayPal homepage), so the tag
+   reads as the card's own header rather than a floating pill.
+
+   Scroll runway for the three phases (ref: paypal.com/us/home, measured):
+   the sticky panel's own 100vh occupies the last viewport of this box, and what
+   is left after the -65vh pull-up below is the "stuck" budget — how far the page
+   scrolls while the panel is held at top:0 (so the card's bottom edge sits on the
+   viewport bottom) and the card scales 0.35 -> 1. Once that budget is spent the
+   panel reaches the bottom of this container and resumes scrolling with the page:
+   that IS the release. No JS sticks or releases anything; this height is the
+   entire specification of when each phase happens.
+
+   145vh => ~45vh of hold, matched to what the scale tween actually consumes
+   (see the JS end: 0.45 * viewport) plus a short beat on the finished frame.
+   At 180vh the tween finished ~350px before the release and the card visibly
+   sat still at full size in the meantime. */
+.hero-imagegrow {
+  position: relative;
+  height: 145vh;
+  /* Cancel the empty space a bottom-anchored card at scale 0.35 leaves above
+     itself inside the 100vh panel (100vh - 35vh = 65vh). Without this the card
+     renders 65vh lower than the panel's top edge implies and never appears in
+     the first viewport. Pulling the whole section up by exactly that amount
+     makes the card's VISIBLE top edge sit where the panel's top edge is, so
+     .hero's height (100vh - navbar - peek) positions the peek directly.
+     The negative margin only shifts where this section starts; its own 180vh of
+     scroll runway, and therefore every phase boundary, is unaffected. */
+  margin-top: calc(-100vh * 0.65);
+  /* `clip`, NOT `hidden`. This section is the one place that can overflow
+     horizontally (a 100vw card whose corner words start outside it), and that
+     used to be mopped up by overflow-x:hidden on <body>. But `hidden` on any
+     ancestor makes it a scroll container, which disables the sticky behaviour
+     this whole section depends on; `clip` does the same visual clipping without
+     ever becoming one. overflow-x only — clipping y would cut off the card
+     while it is stuck. */
+  overflow-x: clip;
+  /* The -65vh margin above pulls this whole section up over .hero, so its empty
+     upper region sat as an invisible layer directly on top of the hero's CTA and
+     swallowed every hover and click on it (elementFromPoint at the button's
+     centre returned this section, not the link). Nothing in this section outside
+     the card itself needs to receive the pointer, so events pass straight
+     through and the card re-enables them below. */
+  pointer-events: none;
+}
+
+/* ref: paypal.com/us/home actual hero mechanism, verified by inspecting their live
+   DOM — the growing card is a fixed-size (100vw x 100vh) box scaled down via
+   transform: scale() (their measured range is 0.35 -> 1), NOT a width/height
+   tween and NOT a static image revealed through a resizing crop window. Content
+   scales as one rigid unit, which reads as the "zoom" look intentionally.
+   transform-origin: bottom center keeps the card's bottom edge fixed at the
+   viewport bottom as it scales — it grows upward, not downward. */
+/* The sticky viewport panel — `top: 0`, exactly 100vh, matching PayPal's own
+   measured structure (their _hero-homepage-stack-ppe_ section is
+   position:sticky; top:0; height:900px on a 900px viewport).
+
+   `top: 0` is the key, NOT `bottom: 0`. Bottom-sticky cannot produce this
+   effect: it only engages for an element already on screen that is about to
+   scroll up past the viewport bottom — it can never "catch" a box rising into
+   view from below the fold (verified in isolation: a bottom:0 sticky box
+   starting below the viewport scrolls straight past without ever holding).
+   A top:0 panel of exactly 100vh instead fills the viewport the moment its top
+   edge reaches the top, and while it is held its bottom edge necessarily sits
+   on the viewport bottom — which is what reads as "the stack's bottom edge is
+   stuck to the bottom of the screen". It then releases when the container runs
+   out, and the panel scrolls away. All three phases, no JS. */
+.hero-imagegrow__frame {
+  position: sticky;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  margin-inline: auto;
+}
+
+/* The card that actually grows. A fixed 100vw x 100vh box scaled 0.35 -> 1
+   (ref: paypal.com/us/home — their box measures 1440x900 with transform-origin
+   "720px 900px" on a 1440x900 viewport, i.e. bottom center, scaled over the
+   same range). Scaling one rigid box keeps header, photo and corner words in
+   constant proportion — a camera zoom. Tweening width/height instead would
+   reflow the contents every frame and the type would visibly re-wrap.
+
+   Anchored to the panel's BOTTOM with transform-origin: bottom center, so the
+   card's bottom edge is the fixed point: while the panel is stuck that edge sits
+   on the viewport bottom and the card grows UPWARD away from it, exactly as the
+   brief describes (and as PayPal does — their measured origin is "720px 900px",
+   the bottom-centre of a 1440x900 box).
+
+   The catch this has to solve: at scale 0.35 a bottom-anchored card leaves 65vh
+   of empty space ABOVE itself inside the 100vh panel, which on load pushes the
+   visible card ~65vh further down the page than the panel's top edge suggests —
+   enough to drop it out of the first viewport entirely. .hero-imagegrow is
+   therefore pulled up by exactly that dead space (see its margin-top) so the
+   card's VISIBLE top edge, not the panel's, is what --hero-stack-peek positions.
+
+   overflow: hidden clips the corner words, which is what makes them read as
+   sliding in from beyond the card's edges. */
+.hero-imagegrow__card {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  /* Restores pointer events that .hero-imagegrow disables (see the note there):
+     the visible artwork stays interactive, only the empty overlap above it is
+     transparent to the pointer. */
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--color-ink);
+  transform-origin: bottom center;
+  will-change: transform, border-radius;
+}
+
+.hero-imagegrow__tag {
+  flex: 0 0 auto;
+  height: var(--stack-tag-h);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 4.6rem; /* 4x the original 1.15rem */
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  will-change: height, opacity;
+}
+
+.hero-imagegrow__media {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.hero-imagegrow__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.hero-imagegrow__overlay-text {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* ref: PayPal homepage — "pay" pinned top-left, "smart" pinned bottom-right, both
+   oversized and bleeding toward the card edges rather than centered as one line. */
+.hero-imagegrow__word {
+  position: absolute;
+  font-size: clamp(3rem, 1.5rem + 10vw, 9rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 0.9;
+  color: #fff;
+  will-change: transform;
+  white-space: nowrap;
+}
+
+.hero-imagegrow__word--left {
+  top: 4%;
+  left: 3%;
+}
+
+.hero-imagegrow__word--right {
+  bottom: 4%;
+  right: 3%;
+}
+
+@media (max-width: 640px) {
+  .hero-imagegrow__word {
+    font-size: clamp(2rem, 1.2rem + 8vw, 4rem);
+  }
+  .hero-imagegrow__tag {
+    font-size: clamp(2rem, 1rem + 8vw, 4.6rem);
+  }
+}
+
+/* ===== SECTION 1.1 — Bank marquee =====
+   padding-block was --space-2xl (6rem/96px) top AND bottom wrapping a track that
+   is only 32px tall — ~200px of the 224px section was empty, which read as a
+   blank beat between the hero card and Section 2 rather than as a logo strip.
+   --space-lg (2.5rem) gives the logos room to breathe without the band becoming
+   dead space, and keeps the hero -> marquee -> intro handoff continuous. */
+.marquee-section {
+  padding-block: var(--space-lg);
+  background: #000;
+}
+
+.marquee {
+  position: relative;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+
+.marquee__track {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xl);
+  width: max-content;
+  will-change: transform;
+}
+
+/* White by default (brightness(0) crushes any logo art to black, invert(1)
+   flips that to white — works regardless of the source logo's own colours,
+   since the mask happens after alpha, not before), original colours restored
+   on hover so the CTA feels like "revealing" the brand rather than just a
+   colour swap. */
+.marquee__logo {
+  height: 32px;
+  width: auto;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+  transition: filter 0.3s var(--ease-standard);
+}
+
+.marquee__logo:hover {
+  filter: none;
+}

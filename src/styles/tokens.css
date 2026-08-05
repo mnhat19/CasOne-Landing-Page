@@ -1,0 +1,94 @@
+:root {
+  /* Color — clean, minimal, no gradients (ref: paypal.com/us/home) */
+  /* Custom properties cannot be tree-shaken — every declaration here ships in
+     the built stylesheet whether or not anything reads it — so the unused ones
+     (--color-bg-alt, --color-bg-soft, --color-accent, --color-accent-ink,
+     --color-surface, --color-surface-raised, --radius-md, --fs-h3) were
+     removed rather than left as a palette nobody can use. */
+  --color-bg: #ffffff;
+  --color-ink: #0b0e14;
+  --color-ink-soft: #4a5061;
+  --color-muted: #8a8f9c;
+  --color-border: #e3e5e9;
+  /* Footer ground — a soothing grayish-white, deliberately a step off
+     --color-bg (#fff): warm-neutral rather than blue-grey, so the closing band
+     feels calm next to the FAQ's plain white. */
+  --footer-bg: #f4f4f2;
+
+  /* CasCard brand colours, taken from the supplied card template
+     (assets/CasCard.svg). The template now specifies exactly five colourways —
+     each a bg/ink pair, read directly off the template's own printed swatch
+     labels under each card — so nothing here is invented or extrapolated. */
+  --cas-green: #00a85e;
+  --cas-mint: #cceedf;
+  --cas-mist: #f2f2f2;
+  --cas-black: #000000;
+  --cas-green-deep: #00542f;
+  --cas-green-bright: #33b97e;
+
+  /* Card stack palette — Section 2.1. The template specifies 5 colourways total;
+     the green/mint one (template card 2) is reserved for the static, unrotated
+     FRONT card (see FRONT_COLOURWAY in intro.js), so only the remaining 4 are
+     fanned out behind it. --card-color-N / --card-ink-N is ordered back-to-front
+     (N=1 is the backmost/most-fanned card, N=4 sits right behind the front card)
+     — see CARD_COLORWAYS in intro.js. The four pairs:
+       1: bg #000000    ink #cceedf   (black / mint)
+       2: bg #f2f2f2    ink #00a85e   (mist / green)
+       3: bg #00542f    ink #33b97e   (deep green / bright green)
+       4: bg #cceedf    ink #00a85e   (mint / green)
+     3 and 4 were swapped from the template's own left-to-right order: at position 4
+     (nearest the front card, so most exposed — only a thin back edge covered), the
+     deep green / bright green pair read poorly, since bright green ink on a dark
+     green ground is low-contrast at the small sliver of card actually visible. Mint
+     card / green ink is legible at any exposed width, so it takes the more visible
+     slot and deep/bright green moves to 3, where more of its neighbouring cards
+     cover it. This also keeps the deck's dark/light alternation intact — 1 dark,
+     2 light, 3 dark, 4 light, front light — so every seam is still a clear edge. */
+  --card-color-1: var(--cas-black);
+  --card-color-2: var(--cas-mist);
+  --card-color-3: var(--cas-green-deep);
+  --card-color-4: var(--cas-mint);
+  --card-ink-1: var(--cas-mint);
+  --card-ink-2: var(--cas-green);
+  --card-ink-3: var(--cas-green-bright);
+  --card-ink-4: var(--cas-green);
+
+  /* Type */
+  --font-base: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --fs-eyebrow: clamp(0.75rem, 0.7rem + 0.2vw, 0.85rem);
+  --fs-body: clamp(1rem, 0.95rem + 0.2vw, 1.125rem);
+  --fs-h2: clamp(1.75rem, 1.4rem + 1.5vw, 2.75rem);
+  --fs-h1: clamp(2.5rem, 1.8rem + 3vw, 5rem);
+
+  /* Spacing */
+  --space-xs: 0.5rem;
+  --space-sm: 1rem;
+  --space-md: 1.5rem;
+  --space-lg: 2.5rem;
+  --space-xl: 4rem;
+  --space-2xl: 6rem;
+
+  /* Layout */
+  --container-max: 1200px;
+  --navbar-h: 88px;
+  /* stack tag font-size is 4x the original 1.15rem — the box height scales up
+     to match so the larger text isn't clipped by the tag's overflow:hidden.
+     Trimmed 220 -> 170px: at 220px the tag band was taller than the text it
+     contains needed, and .hero is shortened by exactly this value, so every
+     px here is a px of hero copy space spent on empty tag padding. */
+  --stack-tag-h: 170px;
+  /* how much of the stack peeks above the fold on load, before any scroll —
+     a fixed px amount, deliberately NOT derived from the scale animation or
+     from .hero's content height, so it can't drift when either of those
+     change independently (that cross-dependency was the actual bug).
+     170px still clearly signals "there is content below" (the peek is the
+     scroll affordance) without pushing the headline+CTA into a cramped band. */
+  --hero-stack-peek: 100px;
+  --radius-sm: 8px;
+  --radius-lg: 24px;
+
+  /* Motion */
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+
+  color-scheme: light;
+}

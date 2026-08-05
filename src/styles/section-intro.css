@@ -1,0 +1,2088 @@
+/* ===== SECTION 2 — Intro (2-column: titles left, phone mockup right) =====
+   .intro is the scroll runway (real height, not auto-sized by content) and
+   .intro__grid is the ONE sticky element pinned to the viewport for that whole
+   runway — both columns live inside it as normal (non-sticky) content, so they
+   move together as a single locked unit instead of two independently-sticky
+   elements whose pin durations depended on their own differing content heights
+   (that mismatch was the "titles/phone drift out of sync" bug). Scrolling only
+   resumes past Section 2 once .intro's full height has been scrolled through. */
+/* height = 100vh (the sticky grid itself) + the scrub runway for the screen
+   swaps. 60vh per transition keeps each swap comfortably scrubbable; 3 titles =
+   2 transitions = 120vh, so 220vh total.
+
+   Trimmed to 150vh. The grid is GSAP-pinned for (height - 100vh), and the two
+   screen swaps plus the mockup fade fill exactly that window — anything beyond it
+   is dead scroll with the mockup already faded out and the Card Fan not yet
+   started. At 190vh that tail ran ~480px and measured 0.19 viewport coverage
+   (only the fixed QR badge on screen); 150vh ends the section where its content
+   ends, so it hands straight over to Section 2.1. */
+/* height MUST be `auto`, not a fixed viewport multiple.
+
+   The pinned element is .intro__grid — a CHILD of this section — so ScrollTrigger
+   inserts its pin-spacer inside .intro. A fixed height here clips that spacer: the
+   section stops at its declared height while the pin is still holding, and the next
+   section (2.1) starts scrolling up over the still-pinned grid.
+
+   Measured with height:100vh — the intro pin ran 1562->2912 but .card-fan-section
+   began at 2462, i.e. 450px early, and the dark fan panel climbed over ResLink and
+   the phone mockup while both were still fully opaque. (The older 150vh had the same
+   defect for the same reason, just with a different offset.)
+
+   With `auto` the section is sized by its content — the 100vh grid plus the
+   pin-spacer's introPinDistance() — so Section 2.1 cannot start until the pin has
+   genuinely released. The runway length lives in one place, introPinDistance(). */
+/* Background changed from --cas-mint (#cceedf) to solid black on request.
+   Everything else in this section keeps its own explicit colours (the phone
+   mockups are all opaque white boxes; the title labels are --cas-green,
+   which still reads clearly against black), so this is a contained,
+   single-property change. */
+.intro {
+  position: relative;
+  height: auto;
+  background: #000;
+}
+
+/* position is deliberately plain (NOT sticky) — ScrollTrigger pins this at
+   runtime, see initIntroPhoneAnimation. CSS sticky only stays stuck for
+   (sectionHeight - 100vh) and then scrolls away with the page as a passive side
+   effect of running out of room. That trailing stretch was the stutter reported
+   in Section 2: the grid held at top:0 for 810px and then slid upward for the
+   remaining 900px of the section, so the titles and phone visibly drifted off
+   while the screen-swap animation had already finished. A GSAP pin holds for the
+   trigger's exact range and releases in one frame at its true end. */
+.intro__grid {
+  height: 100vh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2xl);
+  align-items: center;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: clamp(var(--space-md), 5vw, var(--space-2xl));
+}
+
+.intro__titles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+  padding-right: var(--space-lg);
+  min-width: 0;
+}
+
+/* Clickable: each title scrolls the page to its own screen (see
+   initTitleNavigation). `width: fit-content` keeps the hit area on the words
+   themselves rather than the full column width. */
+.intro__title-item {
+  opacity: 0.35;
+  width: fit-content;
+  cursor: pointer;
+  transition: opacity 0.3s var(--ease-standard);
+}
+
+.intro__title-item[data-active="true"] {
+  opacity: 1;
+}
+
+.intro__title-item:hover {
+  opacity: 0.7;
+}
+
+.intro__title-item[data-active="true"]:hover {
+  opacity: 1;
+}
+
+.intro__title-item:focus-visible {
+  outline: 2px solid var(--cas-green);
+  outline-offset: 6px;
+  border-radius: 4px;
+}
+
+.intro__title-item h3 {
+  font-size: var(--fs-h2);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  color: var(--cas-green);
+  transition: font-weight 0.25s var(--ease-standard);
+}
+
+.intro__title-item[data-active="true"] h3 {
+  font-weight: 800;
+}
+
+/* position: relative so the MoneyDrop recipient screen (.moneydrop-recipient,
+   see moneyDropScreen.js) can anchor its `position: absolute` placement here.
+   It has to live at this level rather than inside #phone-mockup because that
+   frame (and .phone-mockup__slide within it) both clip their content — a
+   sibling positioned "just below" the phone at the phone's own size would be
+   invisibly cropped away inside that chain. */
+.intro__phone-col {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Phone mockup shell — no border/frame, just a rounded image window.
+   height: min(...) caps it against short/zoomed viewports so it can never grow
+   taller than the pinned column itself — width is then derived from that
+   capped height via aspect-ratio instead of the other way around. */
+.phone-mockup {
+  position: relative;
+  height: min(600px, 80vh);
+  width: calc(min(600px, 80vh) * 9 / 19.5);
+  border-radius: 32px;
+  background: var(--color-bg);
+  overflow: hidden;
+}
+
+.phone-mockup__screen {
+  position: absolute;
+  inset: 0;
+  border-radius: 32px;
+  overflow: hidden;
+  background: var(--color-bg);
+}
+
+/* Opaque, not transparent. The screen swap is an overlay reveal: the incoming
+   slide slides up OVER the one below it (higher z-index) and the lower slide
+   never moves. That only hides the old screen if the new one is actually opaque —
+   with a transparent slide both screens showed through each other mid-swap and
+   read as ghosting/double-exposure. The image inside uses object-fit: contain, so
+   the letterboxed strips would be see-through without a fill here. */
+.phone-mockup__slide {
+  position: absolute;
+  inset: 0;
+  background: var(--color-bg);
+  will-change: transform;
+}
+
+/* `.phone-mockup__image` used to style a static screenshot inside each slide.
+   All three slides are live DOM+GSAP reproductions now (see the three
+   components under js/components/), so no <img> is ever rendered in this frame
+   and the rule — along with the three screenshot files it existed for — is
+   gone. */
+
+/* ===== Live MoneyDrop screen (replaces a static screenshot for the
+   'scanner' slide, see moneyDropScreen.js) — reproduces the real app screen
+   (assets/usp/moneydrop1-3.jpg) as a looping DOM+SVG animation instead of an
+   image, so it fills the slide edge-to-edge rather than being letterboxed
+   like the two real screenshots.
+
+   `container-type: inline-size` + `cqw` units throughout: every size here is
+   a fraction of THIS box's own width, not of the page's root font-size. Page
+   zoom / browser text-size overrides change the root font-size but not this
+   container's layout width, so rem/em-based sizing would grow text out of
+   the pill/dial while the box itself stayed put — measured overflow at 175%+
+   page zoom. cqw sizing can't do that: text and container scale together at
+   every zoom level and every phone-mockup width. */
+/* All geometry below is measured off the reference screenshots rather than
+   estimated. Reference frames are 720x1600 with a 62px status bar and an 80px
+   Android nav bar, so the APP CONTENT AREA is 720x1458 — every cqw figure is
+   (measured px / 720), every cqh figure is (measured px / 1458). See
+   scratchpad measure*.js for the extraction. `container-type: size` so both
+   axes are available (some placements are a share of height, not width). */
+.moneydrop-screen {
+  container-type: size;
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  font-family: var(--font-base);
+}
+
+/* cqw units live on THIS inner wrapper, never on .moneydrop-screen itself.
+   .moneydrop-screen is the querying element's own containing block (sized by
+   `inset: 0`, not by its content) — using cqw on its own padding/size was a
+   self-referential query (the container's box depends on a unit that queries
+   the container's own box), which browsers resolve conservatively by
+   discarding the declaration rather than computing it, and that fallback is
+   what produced the "everything renders far too small" bug. A plain,
+   non-container child avoids the self-reference: it queries its PARENT
+   (.moneydrop-screen) and is queried BY its own children. */
+.moneydrop-screen__inner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Measured: circle top edge sits 137px below the app content top => 9.4cqh. */
+  padding: 9.4cqh 5.3cqw 0;
+}
+
+/* Measured (moneydrop1.jpg): circle spans x 114-605 => 492px diameter on a
+   720px frame = 68.3cqw, horizontally centred. */
+.moneydrop-screen__dial {
+  position: relative;
+  width: 68.3cqw;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+}
+
+/* The scanning sweep: a wide (~200deg) trailing gradient arc, bright at the
+   leading edge and fading through the tail — measured against moneydrop1.jpg
+   and moneydrop3.jpg, both show a wide shaded region (not a thin band), so
+   the conic-gradient stop positions below reproduce that width and fade
+   directly rather than as a flat-coloured wedge.
+
+   Rotation lives on the INNER .sweep-spin element via `transform`, a
+   GPU-composited property with no per-frame layout/paint cost — this is what
+   replaced the old SVG path-recompute-per-tick approach, which was the
+   source of the reported flicker. The outer .sweep only clips to a circle so
+   the spinning gradient (which is drawn on a square) can never show a
+   corner past the dial's edge. */
+.moneydrop-screen__sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+/* Stop opacities derived from measured pixels along the sweep in
+   moneydrop1.jpg, sampled outward from the leading edge (all against a white
+   ground, so alpha = 1 - channelValue/255 on the red channel):
+     near leading edge rgb(185,230,213) -> ~0.27
+     mid              rgb(208,238,224) -> ~0.18
+     tail             rgb(237,248,243) -> ~0.07
+     far tail         rgb(255,255,255) -> 0
+   The real sweep is much fainter than a flat 0.5 fill — it is a soft wash,
+   which is why the earlier version read as a hard green wedge. */
+/* Exactly the dial's size (not oversized): the leading-edge bar inside is
+   sized as a share of THIS box's height, so an inset here would push the bar
+   past the ring. The parent .sweep already clips to a circle, so the
+   gradient's square corners are handled without needing extra bleed. */
+.moneydrop-screen__sweep-spin {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(
+    from 0deg,
+    rgba(0, 168, 94, 0.27) 0deg,
+    rgba(0, 168, 94, 0.18) 70deg,
+    rgba(0, 168, 94, 0.07) 150deg,
+    rgba(0, 168, 94, 0) 215deg,
+    rgba(0, 168, 94, 0) 360deg
+  );
+  will-change: transform;
+}
+
+/* The bright green leading radius. Drawn as a thin bar from the rotating
+   layer's centre up to its edge, so it traces the 0deg boundary of the
+   conic-gradient above and therefore always sits exactly on the wash's
+   leading edge. transform-origin is the BOTTOM of the bar (i.e. the dial
+   centre), which is what makes `bottom: 50%` + centred-left place it as a
+   radius rather than a chord. */
+.moneydrop-screen__sweep-edge {
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  width: 0.55cqw;
+  height: 50%;
+  margin-left: -0.275cqw;
+  background: linear-gradient(to top, rgba(0, 150, 83, 0.55), #00a85e);
+  border-radius: 999px;
+}
+
+/* Measured ring colour rgb(220,250,238) — a very pale mint, lighter than
+   --cas-mint (#cceedf). Hairline weight: the ring reads as ~2px on a 720px
+   frame, i.e. well under 1px at mockup scale, so it stays at 1px. */
+.moneydrop-screen__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid #dcfaee;
+}
+
+.moneydrop-screen__bt {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  /* Measured glyph band is 7.8cqw, but that measurement covers only the
+     Bluetooth rune's own ink; the drawn path in this SVG sits inside a 24x24
+     viewBox with its own padding, so the box has to be larger for the rune to
+     render at the measured size. */
+  width: 10.5cqw;
+  height: 10.5cqw;
+  transform: translate(-50%, -50%);
+  fill: var(--color-ink);
+}
+
+/* Centred under the Bluetooth icon (ref: moneydrop3.jpg — the confirmed
+   amount sits directly below the icon, not beside it). Positioning is split
+   between CSS and JS on purpose: `top`/`left` place the box, and GSAP owns
+   the actual transform (xPercent/yPercent, set in initAmountLoop) because
+   the reveal animation also tweens `y` in px — GSAP replaces the WHOLE
+   transform property the first time it writes to it, so a static CSS
+   `transform: translate(-50%, ...)` here would just get discarded the
+   moment the JS tween starts (that discarding was the bug that put the
+   amount to the left of the dial's centre instead of below it). The 9cqw
+   drop below the icon is a plain margin instead, since margins are
+   unaffected by GSAP's transform ownership. */
+.moneydrop-screen__center-amount {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  /* Measured (moneydrop3.jpg): the value's glyph top (430) sits level with the
+     BT icon's bottom (432) — i.e. the block starts right where the icon ends,
+     half the icon's height below the dial centre. */
+  margin-top: 3.9cqw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.8cqw;
+  text-align: center;
+}
+
+/* The confirmed readout inside the dial. Sized so the value clears the ring
+   with margin on both sides — the previous 10.4cqw (derived from the raw
+   cap-height measurement) rendered nearly as wide as the circle itself. */
+.moneydrop-screen__center-value {
+  font-size: 7cqw;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.moneydrop-screen__center-label {
+  font-size: 2.9cqw;
+  color: var(--color-ink-soft);
+  line-height: 1;
+}
+
+/* The amount row has TWO measured states, and the pill genuinely resizes
+   between them — this is real app behaviour, not jitter:
+     idle    (moneydrop1/3.jpg): pill 39.0cqw wide, 12.1cqw tall, CENTRED,
+                                 no confirm button.
+     entered (moneydrop2.jpg):   row spans 89.4cqw (x 38-681), the pill having
+                                 grown and a dark confirm button appeared.
+   An earlier version pinned the pill to one fixed width to stop it juddering,
+   but that removed the transition the reference actually shows. The judder
+   came from CONTENT reflow (the placeholder/typed spans and the button
+   entering normal flow); that is fixed separately — both text layers are
+   absolutely positioned and the button sits in a reserved slot — so the width
+   itself is now free to be tweened between the two measured values.
+   Measured gap circle-bottom (690) to pill-top (712) = 22px => 3.1cqw. */
+.moneydrop-screen__actions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* No `gap` — it would still occupy space while the confirm slot is
+     collapsed to 0 and so would push the idle pill off centre. The spacing
+     between pill and button lives on the slot's own margin instead, which
+     collapses with it. */
+  margin-top: 3.1cqw;
+  height: 12.1cqw;
+  width: 100%;
+}
+
+.moneydrop-screen__pill {
+  position: relative;
+  /* Width is GSAP-driven between the two measured states (see PILL_W_IDLE /
+     PILL_W_ENTERED in moneyDropScreen.js); this is only the initial value. */
+  width: 39cqw;
+  flex: 0 0 auto;
+  height: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+}
+
+/* Both text layers fill the pill and centre their content: measured, the
+   placeholder ("Số tiền nhận", x 286-436 in a pill spanning 220-500) and the
+   entered amount are both CENTRED in the pill, not left-aligned. */
+.moneydrop-screen__pill-placeholder,
+.moneydrop-screen__pill-typed {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+/* Measured placeholder glyph height 29px => ~40px font => 5.6cqw. */
+.moneydrop-screen__pill-placeholder {
+  font-size: 5.6cqw;
+  color: var(--color-muted);
+}
+
+/* Measured entered amount is noticeably larger and heavier than the
+   placeholder — glyph band 712-819 across the taller entered row. */
+.moneydrop-screen__pill-typed {
+  font-size: 7.4cqw;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+
+/* `position: relative` so the teardrop child can hang off its bottom and
+   therefore travel with the caret as characters are typed. */
+.moneydrop-screen__caret {
+  position: relative;
+  display: inline-block;
+  width: 0.35cqw;
+  height: 7cqw;
+  margin-left: 0.5cqw;
+  background: var(--color-ink);
+}
+
+/* Android's text-selection handle: a circle with one square corner at the
+   TOP, pointing up at the caret it belongs to. The previous version was
+   pinned to a fixed offset from the pill's border and rotated 45deg, which
+   put the point sideways and left it stranded while the caret moved on. It
+   now hangs from the caret's own bottom edge, centred on it. The blink is
+   applied to the caret's BACKGROUND rather than its opacity so this child
+   handle stays visible throughout — parent opacity would multiply down onto
+   it, and on Android the handle stays put while the cursor blinks. */
+.moneydrop-screen__pill-drop {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 4.2cqw;
+  height: 4.2cqw;
+  margin-top: 0.4cqw;
+  transform: translateX(-50%);
+  background: var(--color-ink);
+  /* Square corner top-left, round elsewhere — the classic teardrop, tip up. */
+  border-radius: 0 50% 50% 50%;
+}
+
+/* Collapses to zero width in the idle state so the pill is TRULY centred on
+   the screen (measured: idle pill spans x 220-500, centre 360 = frame
+   centre). Reserving the button's column while it was invisible pushed the
+   pill left of centre — the reported offset. The slot's width is tweened
+   alongside the pill's (see initAmountLoop), and `overflow: hidden` keeps the
+   button from spilling out while the slot is collapsed. */
+.moneydrop-screen__confirm-slot {
+  flex: 0 0 auto;
+  height: 100%;
+  width: 0;
+  overflow: hidden;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Measured: the button is a rounded black pill roughly 10.7cqw tall sitting
+   flush to the row's right edge, with "Xác nhận" at a similar size to the
+   nearby labels. */
+.moneydrop-screen__confirm {
+  height: 100%;
+  background: #000;
+  color: #fff;
+  font-size: 3.9cqw;
+  font-weight: 700;
+  font-family: inherit;
+  border: none;
+  border-radius: 999px;
+  padding: 0 4cqw;
+  cursor: default;
+  white-space: nowrap;
+}
+
+/* Measured (moneydrop1.jpg): "NGƯỜI DÙNG QUANH ĐÂY" starts at x=40 => 5.6cqw
+   left margin, its cap band is 837-857, and the grey line below sits 23px
+   under it and is CENTRED (x 158-552, centre 355 ≈ frame centre 360) — the
+   two lines have different alignments, which the earlier version had wrong. */
+.moneydrop-screen__nearby {
+  width: 100%;
+  margin-top: 5.4cqw;
+  display: flex;
+  flex-direction: column;
+  gap: 3.2cqw;
+}
+
+.moneydrop-screen__nearby-title {
+  font-size: 3.9cqw;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--color-ink);
+  line-height: 1;
+}
+
+.moneydrop-screen__nearby-empty {
+  font-size: 4.3cqw;
+  color: var(--color-muted);
+  /* Centred, unlike the title above it (measured centre 355 vs frame 360). */
+  align-self: center;
+  line-height: 1;
+}
+
+/* ===== The recipient's phone (ref: attached notification screenshot) =====
+   Created and owned entirely by moneyDropScreen.js (initRecipientNotification)
+   and appended as a sibling of #phone-mockup inside .intro__phone-col — see
+   the long note at that function for why it cannot live inside
+   .moneydrop-screen itself (both #phone-mockup and .phone-mockup__slide clip
+   their content).
+
+   Sized and positioned to EXACTLY match #phone-mockup — same height:
+   min(600px, 80vh) and the same 9:19.5 aspect-ratio width calc — but placed
+   directly to its RIGHT ("just to the side of the first screen, maintaining
+   its original size"), not shrunk, not below. `left: 100% + gap`, not a
+   `top` offset — an earlier version placed this below the phone while the
+   JS slid it in on the X axis, which is a contradiction: sliding
+   horizontally only ever reveals whatever is beside the phone, so the
+   notification was rendering off in empty space below instead of where the
+   slide motion could actually bring it into view. Because both this and
+   .phone-mockup derive their size from the same viewport-relative formula,
+   they always match at any viewport/zoom without the two needing to
+   coordinate at runtime. */
+/* `position: fixed`, NOT absolute-relative-to-.intro__phone-col. The column
+   is only ONE half of a 2-column grid, so "100% + gap" measured from it can
+   land past the container's own right edge and off the visible viewport
+   entirely on narrower windows — measured, exactly the reported bug (the
+   card rendering mostly/fully clipped past the browser's right edge). Fixed
+   positioning + JS-computed `left`/`top` (see positionRecipient in
+   moneyDropScreen.js, which reads the PHONE's real getBoundingClientRect()
+   every time the notification plays and clamps the result against
+   window.innerWidth) is what actually guarantees the card stays on screen at
+   any viewport size — a pure-CSS offset from the column can't do that
+   because CSS has no way to clamp against "the phone's live viewport
+   position" the way a scroll-independent read in JS can.
+   No `transform` here on purpose — the horizontal slide-in is driven by GSAP
+   (xPercent, see initRecipientNotification), and GSAP owns the WHOLE
+   transform property once it writes to it. A static `translateX(-50%)`
+   alongside that tween would be discarded the moment the tween runs — a bug
+   this codebase has hit before. */
+.moneydrop-recipient {
+  container-type: size;
+  position: fixed;
+  height: min(600px, 80vh);
+  width: calc(min(600px, 80vh) * 9 / 19.5);
+  border-radius: 32px;
+  overflow: hidden;
+  box-shadow: 0 1.5cqw 4cqw rgba(20, 24, 32, 0.28);
+  /* The OS home/lock screen behind the notification — kept as a flat pale
+     tint rather than a detailed reproduction, since the brief is explicit
+     that the status bar/home-screen chrome doesn't need close detail; the
+     card is the part that matters. */
+  background: #eef1f4;
+  font-family: var(--font-base);
+}
+
+.moneydrop-recipient__statusbar {
+  position: absolute;
+  top: 3.5cqh;
+  left: 5.3cqw;
+  right: 5.3cqw;
+  display: flex;
+  justify-content: flex-end;
+  font-size: 3cqw;
+  font-weight: 600;
+  color: #3a3f47;
+  opacity: 0.7;
+}
+
+/* The overlay scrim: darkens the recipient's home screen behind the card, the
+   same way a real lock-screen notification dims what's under it and pulls the
+   eye to the banner. Sits above the flat background but below the card. */
+.moneydrop-recipient__dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 14, 20, 0.32);
+}
+
+/* The notification card itself. Slides down from off the top of the screen
+   (see moneyDropScreen.js, yPercent -140 -> 0) like a system heads-up
+   notification, and sits well clear of the status bar once settled. */
+.moneydrop-recipient__card {
+  position: absolute;
+  top: 13cqh;
+  left: 4.4cqw;
+  right: 4.4cqw;
+  display: flex;
+  align-items: center;
+  gap: 3cqw;
+  background: #fff;
+  border-radius: 5cqw;
+  padding: 3.6cqw 3.6cqw 3.6cqw 3cqw;
+  box-shadow: 0 1.5cqw 4cqw rgba(20, 24, 32, 0.18);
+}
+
+.moneydrop-recipient__bank {
+  width: 10.5cqw;
+  height: 10.5cqw;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.moneydrop-recipient__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8cqw;
+  min-width: 0;
+  flex: 1;
+}
+
+.moneydrop-recipient__sender {
+  font-size: 4.2cqw;
+  font-weight: 800;
+  color: var(--color-ink);
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.moneydrop-recipient__message {
+  font-size: 3.5cqw;
+  color: var(--color-ink-soft);
+  line-height: 1.2;
+}
+
+.moneydrop-recipient__btn {
+  flex-shrink: 0;
+  width: 8.5cqw;
+  height: 8.5cqw;
+  border-radius: 50%;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+}
+
+.moneydrop-recipient__btn svg {
+  width: 4.2cqw;
+  height: 4.2cqw;
+}
+
+.moneydrop-recipient__btn--reject {
+  background: #eef0f2;
+}
+
+.moneydrop-recipient__btn--accept {
+  background: #14161a;
+}
+
+/* ===== Live VoicePay screen (replaces a static screenshot for the
+   'account' slide, see voicePayScreen.js) — reproduces the real app's
+   navbar/mic screen (assets/usp/voicepay.jpg, voicepay1.jpg) as a looping
+   CSS-driven animation instead of an image.
+
+   All geometry measured off voicepay1.jpg (720x1600, app content area
+   720x1458). The earlier estimates were substantially off on every element:
+     navbar   measured 435x88px  => 60.4cqw x 12.2cqw   (was 84cqw x ~16cqw)
+     mic      measured 94px diam => 13.1cqw             (was 21cqw)
+     status   measured 154x28px  => 21.4cqw x 3.9cqw    (was much larger)
+   The mic being nearly the same height as the navbar (ratio 1.08) rather than
+   half again as large, and its centre sitting ON the navbar's top edge rather
+   than half above it, are what make the cluster read correctly. */
+.voicepay-screen {
+  container-type: size;
+  position: absolute;
+  inset: 0;
+  background: #fff;
+}
+
+.voicepay-screen__stage {
+  position: absolute;
+  left: 0;
+  right: 0;
+  /* Measured: navbar bottom edge sits 67px above the app content bottom
+     => 4.6cqh. */
+  bottom: 4.6cqh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* ---- Shared rainbow border-light mechanism ----
+   Both pills use the same trick: a conic-gradient ring one layer behind a
+   solid/blurred fill, with the gradient's rotation driven by the `--angle`
+   custom property (tweened in JS via gsap.to(el, {'--angle': 360, ...})).
+   Un-registered custom properties still work here because the gradient is
+   recomputed from the property's current value on every JS-driven style
+   write — no @property/CSS-transition interpolation is needed since GSAP
+   itself supplies the intermediate values every tick. */
+.voicepay-screen__status,
+.voicepay-screen__navbar {
+  position: relative;
+  --angle: 0deg;
+}
+
+/* Measured navbar border pixel is rgb(201,192,227) — a soft lavender, not a
+   saturated rainbow. The real effect is a pale iridescent edge (lavender →
+   pink → pale blue → mint) travelling around the pill, so the stops below are
+   desaturated versions of those hues; a fully-saturated ring reads as a toy
+   gradient rather than the subtle light the screenshots show. */
+/* `inset` is NEGATIVE so the coloured edge bleeds outward past the pill
+   rather than sitting flush against it — the reference shows the light
+   spreading into the page around the bar, not a hard ring on its boundary.
+   The extra blur widens that spread further. */
+/* will-change: filter — this element is tweaned forever (repeat: -1, see
+   voicePayScreen.js's initLoop) via the --angle custom property, which
+   changes what the conic-gradient paints and therefore what the blur has to
+   re-filter every frame. filter is one of the few CSS properties the
+   compositor can't just hand off as a transform — without a promotion hint
+   the browser has no reason to keep this on its own layer between frames, so
+   every tick repaints the blur pass from scratch. Since this animation never
+   stops for as long as any VoicePay screen instance exists (all three
+   MoneyDrop/VoicePay/ResLink slides are mounted simultaneously as stacked
+   phone-mockup slides, not just the active one), that repaint cost runs
+   continuously in parallel with every scroll-driven ScrollTrigger scrub on
+   the page — a real, ongoing contributor to scroll jank, not a one-off. */
+/* Only the status pill any more: the navbar's own edge and halo are drawn as
+   SVG strokes on the shared outline path (see navbarOutlineSvg in
+   voicePayScreen.js), so `.voicepay-screen__navbar-border` had no element to
+   match and has been dropped from this selector. */
+.voicepay-screen__status-border {
+  position: absolute;
+  inset: -0.9cqw;
+  border-radius: 999px;
+  background: conic-gradient(
+    from var(--angle),
+    #c9c0e3 0deg,
+    #e9c2d8 70deg,
+    #f0d0dd 130deg,
+    #c3dcf0 200deg,
+    #bfe6dc 270deg,
+    #c9c0e3 360deg
+  );
+  filter: blur(3.5px);
+  will-change: filter;
+}
+
+/* The mic bleeds (MIC_D/2 - MIC_CY) = 8.64 - 1.0 = 7.6cqw above the navbar's
+   top edge, so the pill's own bottom margin is that bleed plus the measured
+   3.1cqw gap between the pill and the button. */
+.voicepay-screen__status {
+  padding: 0.5cqw;
+  border-radius: 999px;
+  margin-bottom: 10.7cqw;
+}
+
+/* Measured status pill: 154x28px => 21.4cqw x 3.9cqw, centred on the frame.
+   Height is set explicitly rather than derived from padding so it matches the
+   measurement exactly regardless of the label's own line box.
+
+   Width widened from 30cqw on request — the black background sat tight around
+   the label with little breathing room either side. */
+.voicepay-screen__status-fill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.8cqw;
+  width: 38cqw;
+  height: 5.5cqw;
+  background: #2b2f36;
+  color: #fff;
+  font-size: 3.2cqw;
+  font-weight: 600;
+  border-radius: 999px;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+/* Measured dot colour rgb(76,136,148) at the pill's left — a muted teal, not
+   a bright #2dd4bf. */
+.voicepay-screen__status-dot {
+  width: 2.2cqw;
+  height: 2.2cqw;
+  border-radius: 50%;
+  background: #4c9a92;
+  transform-origin: center;
+  flex-shrink: 0;
+}
+
+/* Positioning context for the navbar + the mic that bleeds above its top
+   edge — mic-glow/mic are centred on this wrapper's top edge via absolute
+   positioning rather than flex flow, so they visually straddle the navbar
+   instead of stacking above it (ref: voicepay1.jpg, mic overlaps the pill). */
+.voicepay-screen__navbar-wrap {
+  position: relative;
+}
+
+/* Measured navbar is 60.4cqw x 12.2cqw, but the reference crop is only the
+   navbar region — on the real screen the whole cluster reads larger relative
+   to the phone than a literal transcription of those numbers does at mockup
+   scale. Scaled up ~1.4x so the labels and icons are legible in the mockup,
+   keeping the measured PROPORTIONS (mic:navbar height ratio, gap, cutout)
+   intact, which is what actually carries the likeness. */
+/* NO padding. The SVG outline's viewBox is the bar's box in cqw (BAR_W x BAR_H
+   = 84 x 17 in voicePayScreen.js), so any padding here inflates the rendered
+   box past that and the viewBox scale stops being isotropic — measured, a
+   0.6cqw padding alone pushed the bar to 18.2cqw tall and gave scaleX 2.769 vs
+   scaleY 2.833, which is enough to render the mic recess as an ellipse. The
+   bar's height comes from .voicepay-screen__navbar-fill instead. */
+.voicepay-screen__navbar {
+  position: relative;
+  width: 84cqw;
+  border-radius: 999px;
+}
+
+/* The bar's white surface and its recess are painted by the SVG outline
+   above, so this layer is now transparent and only lays out the two labelled
+   sides. It sits ABOVE the SVG so the labels are not covered by it. */
+.voicepay-screen__navbar-fill {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 17cqw;
+  /* The mic occupies the middle of the pill, so the two labelled sides sit in
+     the outer thirds — measured, "Liên hệ" centres at x~218 and "Tài khoản"
+     at x~503 within a pill spanning 143-577. */
+  padding-inline: 7cqw;
+}
+
+/* ---- The bar's outline + its Gemini-style bloom, drawn as ONE SVG path ----
+   The viewBox is the bar's OWN box in cqw units, padded by BAR_H on each side
+   so the bloom can bleed out past the bar. Crucially there is no
+   preserveAspectRatio="none" any more: the previous version stretched a
+   1000x200 box ~5x horizontally, which turned the mic recess from a circle
+   into a wide ellipse, so its clearance from the (circular) mic button varied
+   all the way round. Matching the viewBox to the real aspect keeps circles
+   circular, and the recess arc is now concentric with the mic — uniform gap by
+   construction. See navbarOutlinePath() in voicePayScreen.js. */
+/* Sized in cqw on BOTH axes, not with percentages. The viewBox is
+   (84 + 2*17) x (17 + 2*17) = 118 x 51 cqw, and these two declarations are
+   literally those numbers in the same unit — so px-per-viewBox-unit is
+   identical horizontally and vertically and a circular arc renders as a
+   circle. Using `width: calc(100% + 34cqw)` instead looks equivalent but is
+   not: 100% resolves against a different base on each axis, which is what
+   produced the anisotropic scale that made the recess elliptical.
+   PAD in voicePayScreen.js must stay in step with the 17cqw here. */
+.voicepay-screen__outline {
+  position: absolute;
+  left: -17cqw;
+  top: -17cqw;
+  width: 118cqw;
+  height: 51cqw;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.voicepay-screen__outline-fill {
+  fill: #fff;
+}
+
+/* A thin, near-white hairline — NOT the coloured band. In Google's AI-mode bar
+   and Gemini's input field all the colour lives in the halo OUTSIDE the shape;
+   the edge itself stays a crisp light line, which is what keeps the bar
+   reading as a solid surface rather than as a glowing ring. */
+.voicepay-screen__outline-edge {
+  fill: none;
+  stroke: #ece8f6;
+  stroke-width: 0.22;
+}
+
+/* The bloom layers. Stroke width, blur and opacity come from the JS
+   (BLOOM_LAYERS) so the three stay in a deliberate relationship; only the
+   shared paint properties live here. */
+.voicepay-screen__bloom {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.voicepay-screen__side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1cqw;
+  font-size: 3.4cqw;
+  font-weight: 700;
+  color: var(--color-ink);
+  line-height: 1;
+}
+
+/* No `fill` here: both icons are outline glyphs (fill="none" set inline on
+   each <svg>), so only `stroke` is a CSS concern. A `fill` here would win over
+   that inline attribute and paint them solid.
+
+   stroke: var(--color-ink) (true black, #0b0e14) on request — both icons were
+   var(--color-ink-soft)/var(--color-muted) grays, which read as washed-out
+   next to the bold black labels beneath them. */
+.voicepay-screen__side svg {
+  width: 6cqw;
+  height: 6cqw;
+  stroke: var(--color-ink);
+}
+
+.voicepay-screen__side--left {
+  color: var(--color-ink-soft);
+}
+
+/* Soft glow breathing behind the mic. Measured pixels just outside the mic
+   are rgb(196,231,249) to the side and rgb(177,215,230) above — a pale
+   sky-blue wash, considerably softer and less saturated than the previous
+   rgba(96,165,250,0.55). It also spreads well beyond the button (visible ~1.5x
+   the mic's diameter), hence the size below. */
+/* z-index 1 puts the halo ABOVE the navbar's opaque white fill (which is
+   painted by .voicepay-screen__navbar-fill in normal flow) while the mic at
+   z-index 2 still sits on top of it. Without this the glow was drawn under
+   the navbar and only the sliver above the pill's top edge showed — which is
+   why it read as almost absent. In the reference the light clearly tints the
+   bar's surface either side of the button. */
+/* NO `transform` here on purpose. GSAP owns this element's transform (it sets
+   xPercent/yPercent for centring and tweens `scale` for the breathing pulse).
+   A CSS `translate(-50%,-50%)` alongside that was a real bug: GSAP parsed the
+   existing declaration's RESOLVED PX and then applied its own -50% on top,
+   producing translate(-251px,-251px) on an 83px box — the glow ended up 252px
+   above the navbar, entirely off the visible cluster, which is why it looked
+   like the halo simply wasn't rendering. */
+.voicepay-screen__mic-glow {
+  position: absolute;
+  left: 50%;
+  /* Follows the mic (see .voicepay-screen__mic) so the halo stays concentric
+     with the button. */
+  top: 1cqw;
+  z-index: 1;
+  /* ~1.5x the mic's 17.27cqw diameter: the reference halo spreads noticeably
+     past the button but stops well short of the status pill above. */
+  width: 26cqw;
+  height: 26cqw;
+  border-radius: 50%;
+  /* Peak sits just outside the mic's own radius (the mic covers the inner ~60%
+     of this box) so the light reads as spilling from behind the button rather
+     than being hidden under it. Alphas kept low to match the measured pixels
+     — rgb(196,231,249) beside the mic is only a faint tint over white. */
+  background: radial-gradient(
+    circle,
+    rgba(120, 190, 235, 0.55) 52%,
+    rgba(150, 208, 238, 0.28) 68%,
+    rgba(185, 224, 245, 0) 84%
+  );
+  filter: blur(3px);
+  /* Same reasoning as .voicepay-screen__status-border/__navbar-border above:
+     GSAP tweens opacity/scale on this element forever (repeat: -1, yoyo),
+     and the blur filter has no compositor fast-path the way transform/opacity
+     alone would — promoting it explicitly avoids a full repaint of the
+     filtered region on every one of those ticks. */
+  will-change: filter, opacity;
+  pointer-events: none;
+}
+
+/* Size and position both come from voicePayScreen.js and MUST stay in step
+   with MIC_D / MIC_CY there — the cradle is drawn concentric with this circle,
+   so any disagreement shows up directly as an uneven gap around the button.
+
+   Both are the measured ratios (mic isolated by flood fill: 95.5px across,
+   centred 5.5px below the bar's 94px-tall top edge => 17 * 1.016 = 17.27cqw
+   diameter, centred 17 * 0.059 = 1cqw down — ~44% of the button sits above the
+   bar's flat top edge, matching the reference). A previous revision moved this
+   centre much further down chasing a "deeper" recess and ended up with the
+   mic reading as sunk into the bar rather than perched on it — the recess's
+   depth comes from CUT_R/MIC_GAP in voicePayScreen.js, not from relocating
+   the mic itself. */
+/* NO `transform` here. GSAP now tweens `scale` on this element for the
+   irregular voice-amplitude pulse (see initMicVoicePulse) and owns the whole
+   transform property once it does — a static CSS translate(-50%,-50%)
+   alongside that would be discarded the moment the first pulse ran, the
+   exact transform-ownership bug this codebase has hit repeatedly elsewhere
+   (MoneyDrop's centre amount, VoicePay's own glow). Centring instead comes
+   from GSAP's xPercent/yPercent, set once in initMicVoicePulse. */
+.voicepay-screen__mic {
+  position: absolute;
+  left: 50%;
+  top: 1cqw;
+  z-index: 2;
+  width: 17.27cqw;
+  height: 17.27cqw;
+  border-radius: 50%;
+  background: #17181c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0.4cqw 1.4cqw rgba(0, 0, 0, 0.22);
+}
+
+/* ~44% of the button, matching the reference's glyph-to-button proportion. */
+.voicepay-screen__mic svg {
+  width: 7.6cqw;
+  height: 7.6cqw;
+}
+
+/* ===== Live ResLink screen (replaces a static screenshot for the 'contact'
+   slide, see resLinkScreen.js) — reproduces the real app's "receive by QR"
+   sheet and its add-amount / share-link flow (assets/usp/reslink1-6.jpg) as a
+   looping animation.
+
+   Same cqw-container approach as the other two live screens: every size is a
+   fraction of this box's own width, immune to page zoom / root font-size. */
+/* `size` (not `inline-size`): this screen needs cqh as well as cqw, because
+   the sheet's vertical extent is a fraction of the SCREEN HEIGHT, not of its
+   width. Sizing the sheet in cqw made it 205px tall on a 600px-tall screen
+   (74% of the 277px width) and cut the account card and footer off the
+   bottom — cqh is the correct axis for it. Containing both axes is safe here
+   because this element's own size comes from `inset: 0`, not its content. */
+.reslink-screen {
+  container-type: size;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #fff;
+  font-family: var(--font-base);
+}
+
+/* The app behind the sheet — only its top strip and card edge are ever
+   visible above the sheet, exactly as in the reference frames. */
+.reslink-screen__app {
+  position: absolute;
+  inset: 0;
+  padding: 8.1cqw 8.1cqw 0;
+  background: #fff;
+}
+
+.reslink-screen__topbar {
+  display: flex;
+  justify-content: center;
+  padding-block: 2.025cqw 5.4cqw;
+}
+
+.reslink-screen__brand {
+  font-size: 4.59cqw;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--color-ink);
+}
+
+.reslink-screen__card {
+  height: 56.7cqw;
+  border-radius: 5.4cqw;
+  background: #17181c;
+}
+
+/* Layer stack, bottom to top — declared explicitly on every layer because
+   these all overlap and equal z-indexes would leave paint order dependent on
+   DOM position (which is what put the toast behind the QR sheet):
+     app         auto
+     sheet-dim   1   dims the app only
+     sheet       2   the QR sheet's own white surface
+     dialog-dim  3   dims the sheet as well, for the amount dialog
+     share-sheet 3   slides up over the dimmed sheet
+     chat        4   a whole second screen
+     dialog      5   sits above its own dim
+     toast       6   above everything */
+/* Dims ONLY the app behind the sheet, so it must stay below the sheet itself
+   (z-index 1 on both left the order dependent on DOM position, which is
+   needlessly fragile). */
+.reslink-screen__sheet-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  /* Measured: the dimmed app behind the sheet reads rgb(127,127,127) where it
+     would otherwise be white, i.e. almost exactly 50% black. */
+  background: rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+.reslink-screen__dialog-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  /* Measured: the dimmed app behind the sheet reads rgb(127,127,127) where it
+     would otherwise be white, i.e. almost exactly 50% black. */
+  background: rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+/* The QR bottom sheet. Anchored by BOTH edges (top as a share of screen
+   height, bottom flush) rather than by a height, so its extent is defined by
+   the screen it sits in and its content can never resize it — the footer swap
+   (see __footer) happens inside a reserved grid cell.
+
+   top: 18cqh, NOT the reference-matched 26cqh, and NOT that value scaled up
+   either: this is available VERTICAL SPACE for the sheet, not a component's
+   own size, and every component inside (QR, account card, footer text) just
+   grew ~35% on request. Keeping the original top would shrink the sheet's
+   room right as its content needs more of it; scaling it the same way the
+   component sizes were scaled would push the top edge even lower, the wrong
+   direction. Lowered instead, to 18cqh, so the enlarged content actually has
+   room to breathe. */
+.reslink-screen__sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 18cqh;
+  bottom: 0;
+  /* Above .sheet-dim (1) so the sheet's own surface stays white while the app
+     behind it is dimmed. */
+  z-index: 2;
+  background: #fff;
+  border-radius: 8.1cqw 8.1cqw 0 0;
+  padding: 3.375cqw 8.1cqw 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: 0 -0.675cqw 4.05cqw rgba(0, 0, 0, 0.08);
+}
+
+/* Measured (reslink1.jpg): grabber spans x 326-393 => 68px => 12.69cqw, and
+   y 433-440 => 8px tall => 1.485cqw. */
+.reslink-screen__grabber {
+  width: 12.69cqw;
+  height: 1.485cqw;
+  border-radius: 999px;
+  background: #d4d6da;
+  flex-shrink: 0;
+}
+
+.reslink-screen__sheet-head {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-block: 3.51cqw 2.7cqw;
+}
+
+.reslink-screen__sheet-title {
+  font-size: 6.21cqw;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.reslink-screen__sheet-close {
+  position: absolute;
+  right: 0;
+  font-size: 5.4cqw;
+  color: var(--color-ink-soft);
+}
+
+/* Measured from reslink1.jpg: the code's dark modules span x 233-562 => 330px
+   => 61.83cqw. (An earlier 57% figure included the QR's white quiet zone.) */
+.reslink-screen__qr {
+  width: 61.83cqw;
+  height: 61.83cqw;
+  flex-shrink: 0;
+}
+
+.reslink-screen__qr svg {
+  width: 100%;
+  height: 100%;
+  fill: #000;
+}
+
+.reslink-screen__account {
+  width: 100%;
+  margin-top: 4.05cqw;
+  padding: 2.97cqw;
+  border: 1px solid var(--color-border);
+  border-radius: 5.4cqw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.54cqw;
+}
+
+.reslink-screen__account-name {
+  font-size: 4.59cqw;
+  font-weight: 800;
+  color: var(--color-ink);
+}
+
+.reslink-screen__account-no {
+  font-size: 4.05cqw;
+  color: var(--color-muted);
+}
+
+.reslink-screen__account-bank {
+  display: flex;
+  align-items: center;
+  gap: 1.35cqw;
+  font-size: 4.05cqw;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.reslink-screen__bank-dot {
+  width: 3.24cqw;
+  height: 3.24cqw;
+  border-radius: 50%;
+  background: #0a9e5c;
+}
+
+/* Reserved footer block: the "Thêm số tiền" label and the amount + actions
+   block are stacked in the SAME grid cell, so cross-fading between them can
+   never change the sheet's layout height.
+
+   `align-content: start` + a fixed top margin, rather than filling the
+   remaining flex space and centring: the sheet is taller than its content, so
+   centring left the label floating in the middle of a large gap instead of
+   sitting just under the account card the way the reference frames show. */
+.reslink-screen__footer {
+  position: relative;
+  width: 100%;
+  flex: 1 1 auto;
+  margin-top: 5.4cqw;
+  display: grid;
+  align-content: start;
+}
+
+.reslink-screen__add-amount,
+.reslink-screen__amount-block {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2.16cqw;
+}
+
+.reslink-screen__add-amount {
+  font-size: 4.59cqw;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.reslink-screen__amount-value {
+  font-size: 6.75cqw;
+  font-weight: 800;
+  color: var(--color-ink);
+}
+
+.reslink-screen__amount-actions {
+  display: flex;
+  gap: 5.4cqw;
+  font-size: 4.32cqw;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.reslink-screen__share {
+  display: flex;
+  align-items: center;
+  gap: 1.62cqw;
+  font-size: 4.32cqw;
+  color: var(--color-ink);
+}
+
+.reslink-screen__share svg {
+  width: 4.86cqw;
+  height: 4.86cqw;
+  fill: currentColor;
+}
+
+.reslink-screen__share-label {
+  text-decoration: underline;
+}
+
+/* The "Nhập số tiền" dialog. Centred via GSAP's xPercent/yPercent (set in
+   initLoop) rather than a CSS translate, because GSAP also tweens `scale`
+   here and owns the whole transform property once it does.
+
+   width was 105.3cqw — WIDER than the 100cqw screen it sits in, so the
+   dialog was guaranteed to touch/overflow both edges no matter how it was
+   centred (the reported "touches the edge, looks unsightly"). This is a
+   component's own size (like the ResLink scale-up note elsewhere in this
+   file explains), so it should have scaled the same ~1.35x as everything
+   else — 86.4cqw is the pre-scale reference size (64cqw) actually scaled up,
+   leaving even margin on both sides. */
+.reslink-screen__dialog {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 5;
+  width: 86.4cqw;
+  background: #fff;
+  border-radius: 6.75cqw;
+  padding: 6.75cqw;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 1.35cqw 6.75cqw rgba(0, 0, 0, 0.18);
+}
+
+.reslink-screen__dialog-close {
+  position: absolute;
+  top: 4.59cqw;
+  right: 5.94cqw;
+  font-size: 5.4cqw;
+  color: var(--color-ink-soft);
+}
+
+.reslink-screen__dialog-title {
+  font-size: 6.75cqw;
+  font-weight: 800;
+  color: var(--color-ink);
+}
+
+.reslink-screen__dialog-desc {
+  margin-top: 1.89cqw;
+  font-size: 4.59cqw;
+  line-height: 1.45;
+  color: var(--color-ink-soft);
+}
+
+/* Fixed-height input box — the zero placeholder and the typed value are
+   stacked in the same absolute box, so typing never resizes the field. */
+.reslink-screen__input {
+  position: relative;
+  height: 18.9cqw;
+  margin-top: 5.4cqw;
+  border: 1px solid var(--color-border);
+  border-radius: 4.05cqw;
+}
+
+.reslink-screen__input-zero,
+.reslink-screen__input-typed {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8.1cqw;
+  font-weight: 800;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+
+/* `position: relative` so the teardrop child hangs off the caret and moves
+   with it, rather than being pinned to the input box. */
+.reslink-screen__input-caret {
+  position: relative;
+  display: inline-block;
+  width: 0.473cqw;
+  height: 8.64cqw;
+  margin-left: 0.54cqw;
+  background: var(--color-ink);
+}
+
+/* Android's text-selection handle (ref: reslink3.jpg) — a circle with one
+   square corner at the TOP, pointing up at the caret, hanging just below it. */
+.reslink-screen__input-drop {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 5.4cqw;
+  height: 5.4cqw;
+  margin-top: 0.54cqw;
+  transform: translateX(-50%);
+  background: var(--color-ink);
+  border-radius: 0 50% 50% 50%;
+}
+
+.reslink-screen__done {
+  margin-top: 5.4cqw;
+  height: 16.2cqw;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 5.4cqw;
+  font-weight: 700;
+}
+
+/* The OS share sheet. Slides up from the bottom over the dimmed screen; its
+   translate is GSAP-owned (yPercent) for the same reason as the dialog. */
+.reslink-screen__share-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* cqh, not cqw — see the note on .reslink-screen's container-type. */
+  height: 62.1cqh;
+  z-index: 3;
+  background: #2c2f34;
+  border-radius: 6.75cqw 6.75cqw 0 0;
+  padding: 3.375cqw 6.75cqw 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.reslink-screen__share-sheet .reslink-screen__grabber {
+  background: #6b7078;
+}
+
+.reslink-screen__share-app {
+  width: 100%;
+  margin-top: 4.725cqw;
+  display: flex;
+  align-items: center;
+  gap: 4.05cqw;
+}
+
+.reslink-screen__share-app-icon {
+  width: 14.85cqw;
+  height: 14.85cqw;
+  border-radius: 4.05cqw;
+  background: #f4f2ee;
+  flex-shrink: 0;
+}
+
+.reslink-screen__share-app-title {
+  font-size: 4.86cqw;
+  font-weight: 600;
+  color: #fff;
+}
+
+.reslink-screen__copy-url {
+  align-self: flex-start;
+  margin-top: 4.05cqw;
+  padding: 2.16cqw 4.59cqw;
+  border: 1px solid #6b7078;
+  border-radius: 999px;
+  font-size: 4.32cqw;
+  color: #fff;
+}
+
+/* Two labelled rows — contacts above apps — separated by hairlines and
+   clipped at the right edge, matching reslink5.jpg. The 4.6-column grid is
+   deliberate: the real OS sheet cuts the fifth tile off mid-way to signal the
+   row scrolls horizontally, and reproducing that is what makes it read as a
+   share sheet rather than a static five-up grid. */
+.reslink-screen__share-row {
+  width: 100%;
+  padding-block: 4.05cqw;
+  display: grid;
+  grid-template-columns: repeat(5, calc(100% / 4.6));
+  overflow: hidden;
+}
+
+.reslink-screen__share-row + .reslink-screen__share-row {
+  border-top: 1px solid #4a4e55;
+}
+
+.reslink-screen__share-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.89cqw;
+}
+
+.reslink-screen__share-tile-icon {
+  position: relative;
+  width: 16.2cqw;
+  height: 16.2cqw;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* The little messenger-app chip on a contact's avatar. */
+.reslink-screen__share-badge {
+  position: absolute;
+  right: -0.81cqw;
+  bottom: -0.81cqw;
+  width: 7.29cqw;
+  height: 7.29cqw;
+  border-radius: 50%;
+  border: 0.675cqw solid #2c2f34;
+}
+
+.reslink-screen__share-badge--zalo {
+  background: #0068ff;
+}
+
+.reslink-screen__share-badge--messenger {
+  background: #0084ff;
+}
+
+.reslink-screen__share-tile-name {
+  font-size: 3.51cqw;
+  line-height: 1.25;
+  color: #e8eaed;
+  text-align: center;
+  /* Two lines max, like the real sheet's wrapping labels. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ---- The chat app the link lands in (ref: reslink6.jpg) ----
+   A full second screen covering the whole frame, not an overlay: the ResLink
+   flow genuinely navigates away from CasOne into the messenger, which is the
+   payoff of sharing a pay link. Slides in from the right (GSAP-owned
+   xPercent) on top of everything except the toast. */
+.reslink-screen__chat {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: #e9eef4;
+  display: flex;
+  flex-direction: column;
+}
+
+.reslink-screen__chat-head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 4.05cqw;
+  padding: 4.725cqw 5.4cqw;
+  background: #0a84ff;
+}
+
+.reslink-screen__chat-back {
+  font-size: 5.94cqw;
+  color: #fff;
+  line-height: 1;
+}
+
+.reslink-screen__chat-head-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.reslink-screen__chat-title {
+  font-size: 5.13cqw;
+  font-weight: 700;
+  color: #fff;
+}
+
+.reslink-screen__chat-subtitle {
+  font-size: 3.78cqw;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* The head/input icon clusters are abstract glyph stand-ins — at this render
+   size (a ~277px-wide mockup) real icon paths would be sub-pixel mush, so
+   they're simple shapes that read correctly at a glance instead. */
+.reslink-screen__chat-icons {
+  display: flex;
+  gap: 3.51cqw;
+  flex-shrink: 0;
+}
+
+.reslink-screen__chat-icons span {
+  width: 4.59cqw;
+  height: 4.59cqw;
+  border-radius: 0.81cqw;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.reslink-screen__chat-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 4.05cqw 5.4cqw;
+  display: flex;
+  flex-direction: column;
+  gap: 3.24cqw;
+  overflow: hidden;
+}
+
+.reslink-screen__chat-day {
+  align-self: center;
+  padding: 1.08cqw 3.24cqw;
+  border-radius: 999px;
+  background: rgba(120, 130, 140, 0.28);
+  font-size: 3.375cqw;
+  color: #4b5560;
+}
+
+.reslink-screen__msg {
+  display: flex;
+  gap: 2.7cqw;
+  max-width: 100%;
+}
+
+.reslink-screen__msg--out {
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.reslink-screen__msg-avatar {
+  width: 9.45cqw;
+  height: 9.45cqw;
+  border-radius: 50%;
+  background: #6b7a89;
+  flex-shrink: 0;
+}
+
+.reslink-screen__msg-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.08cqw;
+  background: #fff;
+  border-radius: 3.24cqw;
+  padding: 2.7cqw 3.24cqw;
+}
+
+.reslink-screen__msg-sender {
+  font-size: 3.51cqw;
+  font-weight: 700;
+  color: #7c3aed;
+}
+
+/* The incoming ask ("gửi bọn tui link chuyển tiền đi ông") — plain chat text,
+   not a link, so it reads as the request that prompts the whole flow. */
+.reslink-screen__msg-ask {
+  font-size: 4.185cqw;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+
+.reslink-screen__msg-preview {
+  margin-top: 1.35cqw;
+  padding-top: 1.89cqw;
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.54cqw;
+}
+
+.reslink-screen__msg-preview--out {
+  margin-top: 0;
+  padding: 2.7cqw 3.24cqw;
+  border: 1px solid #9ccdf5;
+  border-radius: 3.24cqw;
+  background: #d6ecfd;
+  max-width: 78%;
+}
+
+.reslink-screen__msg-domain {
+  font-size: 3.375cqw;
+  color: var(--color-ink-soft);
+}
+
+.reslink-screen__msg-title {
+  font-size: 4.05cqw;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.reslink-screen__msg-time {
+  font-size: 3.24cqw;
+  color: var(--color-muted);
+}
+
+.reslink-screen__msg-receipt {
+  margin-top: 1.35cqw;
+  font-size: 3.24cqw;
+  color: #6b7a89;
+}
+
+.reslink-screen__chat-input {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 3.51cqw;
+  padding: 4.05cqw 5.4cqw;
+  background: #fff;
+  border-top: 1px solid #d5dde5;
+}
+
+.reslink-screen__chat-input-emoji {
+  width: 8.1cqw;
+  height: 8.1cqw;
+  border-radius: 50%;
+  border: 0.675cqw solid #9aa7b3;
+  flex-shrink: 0;
+}
+
+.reslink-screen__chat-input-text {
+  flex: 1 1 auto;
+  font-size: 4.32cqw;
+  color: var(--color-muted);
+  border-left: 0.54cqw solid #0a84ff;
+  padding-left: 2.16cqw;
+}
+
+.reslink-screen__chat-input-icons {
+  display: flex;
+  gap: 3.24cqw;
+  flex-shrink: 0;
+}
+
+.reslink-screen__chat-input-icons span {
+  width: 4.59cqw;
+  height: 4.59cqw;
+  border-radius: 0.81cqw;
+  background: #9aa7b3;
+}
+
+/* Above every sheet/dialog layer — a toast that renders behind the QR sheet
+   (which is what happened before this z-index) is invisible. */
+/* Sits clear of the chat screen's message-input bar (which occupies the
+   bottom ~12.15cqh) — at 8.1cqh the toast covered it, hiding the composer the flow
+   is supposed to show. */
+.reslink-screen__toast {
+  position: absolute;
+  left: 50%;
+  bottom: 18.9cqh;
+  z-index: 6;
+  transform: translateX(-50%);
+  background: #17181c;
+  color: #fff;
+  font-size: 4.59cqw;
+  padding: 3.24cqw 5.94cqw;
+  border-radius: 2.7cqw;
+  white-space: nowrap;
+}
+
+/* ---- Tap affordance ----
+   A ripple placed over the control being pressed. Positioned in JS (left/top
+   set per step) and above every other layer so it reads on the dialog and
+   share sheet too. */
+.reslink-screen__tap {
+  position: absolute;
+  z-index: 7;
+  width: 14.85cqw;
+  height: 14.85cqw;
+  margin: -7.425cqw 0 0 -7.425cqw;
+  border-radius: 50%;
+  background: rgba(0, 168, 94, 0.28);
+  border: 0.675cqw solid var(--cas-green);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ===== Morph transition Section 2 -> 2.1 =====
+   The handoff runway. This used to be 35vh, and those 315px were the "white area
+   below ResLink and above the Card Fan": .intro's sticky grid releases the instant
+   #intro ends, so the phone mockup was already scrolling away here, while the card
+   fan's own pin does not engage until .card-fan-section starts. That left ~400px
+   where neither element was on screen (measured viewport coverage dropped to 0.16).
+
+   Now 0 — the mockup's fade-out is driven from the tail of .intro's own range
+   instead (see initMorphTransition1), so no separate scroll budget is needed and
+   Section 2 hands directly to Section 2.1 with nothing empty in between. Kept as
+   an element (rather than deleted) because it is the ScrollTrigger anchor for that
+   fade and removing it would mean re-plumbing the trigger. */
+.morph-stage {
+  height: 0;
+}
+
+/* ===== SECTION 2.1 — Fanned card deck (ref: cash.app "Cash App Card" section) =====
+   Two-column layout (copy left, fan right) mirrors Section 2's grid so the whole
+   intro flow reads as one consistent language instead of Section 2.1 being a bare
+   deck of cards floating in empty space. */
+/* height MUST equal 100vh (the sticky pin) + the scroll runway the fan timeline
+   actually consumes — nothing more. A CSS position:sticky element only stays
+   stuck for (sectionHeight - 100vh); past that it releases and scrolls away with
+   the page as a passive side effect of running out of sticky room. At the former
+   220vh the pin unstuck after 120vh while the fan timeline (mapped across the
+   FULL 220vh via start:'top top' / end:'bottom bottom') still had ~45% left to
+   run, so the deck visibly drifted up and off, leaving a ~100vh band of bare
+   background before Section 2.2 — the "big whitespace between Card Fan and Ads
+   Stack". Sizing the section to the runway the animation genuinely needs makes
+   the sticky release coincide with the section's true end: no dead tail. */
+/* No negative margin. Pulling this section up to close the handoff gap was tried
+   and rejected: a sweep of margin-top from 0 to -70vh showed the two failure modes
+   trade off monotonically against each other, with no value satisfying both —
+   0vh gave 0 overlap samples but 0.28 worst coverage, -70vh gave 0.57 coverage but
+   9 overlap samples, and every step in between moved both numbers together. That is
+   because the margin shifts this section relative to the intro's PINNED phase, so
+   any gap it closes at the tail it also opens as overlap over live content.
+
+   The gap is instead removed at its source, by not leaving a faded-out grid pinned
+   on screen — see INTRO_FADE_END_FRACTION and INTRO_PIN_VIEWPORTS in intro.js. */
+.card-fan-section {
+  position: relative;
+  height: 175vh;
+  /* Flat black — the radial gradient read as a corner glow, and --color-ink
+     (#0b0e14) read as dark navy rather than true black, per request. */
+  background: #000;
+}
+
+/* position is deliberately plain (not sticky) — ScrollTrigger pins this at
+   runtime, see initCardFan(). CSS sticky releases as soon as it runs out of
+   room (sectionHeight - 100vh) and then scrolls away with the page, which is
+   what made the finished fan drift up and off while the rest of the section
+   scrolled past as empty dark background. A GSAP pin holds for the trigger's
+   entire start->end range and releases in a single frame at its true end.
+*/
+.card-fan-section__pin {
+  height: 100vh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: var(--space-2xl);
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: clamp(var(--space-md), 5vw, var(--space-2xl));
+  overflow: hidden;
+}
+
+.card-fan-section__copy {
+  color: #fff;
+  max-width: 46ch;
+}
+
+.card-fan-section__copy h2 {
+  font-size: var(--fs-h2);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* This box is the CLOSED stack — one card. The deployed fan is much bigger than it,
+   and all three declarations below exist to reconcile the two.
+
+   The cards pivot around 15% 85% (near the bottom-left corner), so opening the fan
+   sweeps it up and to the LEFT out of this box. Measured at the current 96deg spread
+   (FAN_MAX_ANGLE in intro.js), in units of this box's own width W and height H: the
+   fanned shape is 1.47W x 1.92H, 0.47W of it hangs off the left edge, and its centre
+   ends up 0.23W left of and 0.28H above the box's centre. Nothing overflows to the
+   right — the unrotated front card IS the fan's right edge.
+
+   width: the 30vw term is what keeps that overhang inside the layout between the
+   860px breakpoint and ~1333px, where the pin's right-hand column is narrower than
+   the deployed fan needs. It was a flat min(400px, 85vw), which sized the CLOSED
+   card to fit and left the open fan to overrun the copy column: measured across
+   880-1900px the fanned deck crossed under the headline at every width (worst case
+   ~90px of overlap at 988px, where the 400px card sat in a 340px column). Capping at
+   400px keeps the card at full size from ~1333px up, which is where the room exists.
+
+   transform: `justify-self: center` can only centre the CLOSED box, which leaves the
+   open fan well left of and above its column's centre — the 0.23W / 0.28H above. The
+   translate corrects that; without the vertical half the fan reads as "positioned a
+   bit too high" even though the box it grew out of is perfectly centred. 20%/18%
+   deliberately under-correct: the unrotated front card is the focal point of the deck,
+   and fully centring the bounding box of the sweep pushes it down and right off the
+   optical centre, since the swept-out back cards are visually much lighter than it. */
+.card-fan {
+  position: relative;
+  width: min(400px, 30vw);
+  aspect-ratio: 16 / 10;
+  justify-self: center;
+  transform: translate(20%, 18%);
+}
+
+/* The two card wrappers are transform hosts ONLY — no fill, no radius, no border.
+   Everything paintable lives in the .cascard SVG they contain, whose own <rect> is
+   the card: keeping the rounded shape in one place is what stops the wrapper's corner
+   and the artwork's corner drifting apart as the card is scaled mid-unroll.
+
+   Flat colour only — no drop shadow, no diagonal sheen and, matching the template, no
+   hairline border either. The border used to be on .card-fan__card to stop the old
+   palette's pure-white card reading as a cutout against the dark background. Two
+   things retired it: the palette is now the template's green family with no pure white
+   in it, and every card now carries artwork, so it reads as a card face rather than a
+   bare rectangle. Layer-to-layer separation comes from the dark/light alternation of
+   the colourways instead — see --card-color-N in tokens.css. */
+.card-fan__card,
+.card-fan__front {
+  position: absolute;
+  inset: 0;
+  transform-origin: 15% 85%; /* shared pivot near the bottom-left corner, like a hand of cards */
+  will-change: transform, opacity;
+}
+
+/* Above all six fanned cards, whose z-indexes run 0-5 from the markup. */
+.card-fan__front {
+  z-index: 10;
+}
+
+/* ---- CasCard face (assets/CasCard.svg) ---- */
+
+/* Fills its wrapper exactly. Both the wrapper and the viewBox are 16:10, so the
+   default preserveAspectRatio has no slack to letterbox or distort. */
+.cascard {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: var(--cascard-ink); /* set per colourway inline; the art fills currentColor */
+}
+
+/* <defs>-only, renders nothing. Positioned out of flow so its zero-size box cannot
+   affect the deck it sits inside. */
+.cascard-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* Both text lines are sized in the card's own user units — inside an SVG, a CSS px
+   IS one user unit, and the viewBox is 359.85 x 224.9 — so they scale with the card
+   and need no px breakpoints or clamp().
+
+   These are the only two things on the card NOT carried over as vector art, because
+   they are the one part of it that is data rather than brand: a cardholder and a
+   phone number, so they stay live text (translatable, selectable, and swappable for
+   real values). The sizes are fitted to the template's measured ink rather than
+   guessed — 9.25 units of cap height on the name, 7.49-unit figures on the number —
+   and both lines start at the template's shared 25.23 origin.
+
+   The number's letter-spacing is the one value that has to be fitted rather than
+   read off: the template sets it in a different grotesque, so matching its 74.9-unit
+   run of ten digits is a matter of tuning the tracking for Be Vietnam Pro's own
+   figure widths. 1.4 lands it within half a unit. */
+.cascard__name {
+  font-family: var(--font-base);
+  font-size: 12.9px;
+  font-weight: 700;
+}
+
+.cascard__phone {
+  font-family: var(--font-base);
+  font-size: 10.4px;
+  font-weight: 400;
+  letter-spacing: 1.4px;
+}
+
+/* ===== SECTION 2.2 — 2D Stacking ad cards ===== */
+/* 100vh sticky pin + ~65vh of runway per card handoff after the first. At the
+   former 500vh each of the 5 cards got a full screen of scroll, which made this
+   the single longest stretch of the page for what is a simple vertical stack
+   swap. Same sticky-room rule as .card-fan-section applies: the timeline is
+   clamped to (height - 100vh) in JS so nothing animates after the pin releases. */
+/* 100vh pin + runway for 4 handoffs and a trailing hold.
+
+   Height and the JS timeline length are coupled and must be sized together. The
+   timeline is (count-1) + AD_STACK_HOLD = 5 units long and ScrollTrigger maps it
+   across (height - 100vh) — so if the section is longer than the timeline needs,
+   the deck finishes early and then simply sits until the sticky pin runs out of
+   room, at which point it scrolls away. Measured at 460vh: every card had landed
+   by 58% of the section, and by 94% the whole deck sat at top:-512, i.e. scrolled
+   off the top while ~1700px of white space scrolled past.
+
+   400vh gives each of the 4 handoffs ~75vh of runway (of which 55% is motion, the
+   rest dwell) plus a 75vh hold on the completed stack, and lands the timeline's
+   end close to the sticky release so there is no dead tail. */
+.ads-stack-section {
+  position: relative;
+  height: 400vh;
+  background: #fff;
+}
+
+.ads-stack-section__pin {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* ref: PayPal "Send/Receive/Pool" stack — each earlier card stays parked a fixed
+   amount above the active one instead of disappearing, so its top edge remains
+   visible as a stacked layer behind the card currently in front. All cards share
+   the same left/width/height and only move on the y axis, so the stack reads as
+   one deck rather than cards centered on top of each other.
+   Centered via inset:0 + margin:auto, NOT the CSS `translate` shorthand — GSAP's
+   y/yPercent tweens write directly to the `transform` property, and doing so
+   silently resets any separate `translate` property back to `none` on whichever
+   elements it touches. That mismatch (untouched card centered via translate,
+   animated cards suddenly anchored at raw top-left with no offset) was the
+   "effect error": every card after the first rendered flush to the frame's
+   top-left instead of staying centered as part of the deck. */
+/* Card keeps its full landscape footprint; only the IMAGE column is narrowed.
+   The five artworks are 941x1672 portrait, so a 50/50 split forced `cover` to crop
+   most of each one away. 60/40 (copy/media) gives the media column a portrait-ish
+   shape that suits the source ratio, matching the reference layout — copy left on
+   the card's own colour, image flush to the right edge, full-bleed top to bottom.
+
+   Background and text colour are set inline per card from adsStack.js.
+   transform-origin: bottom center so the scale-down in JS shrinks each card
+   upward from a fixed bottom edge, which keeps the stacked top edges evenly
+   spaced instead of drifting as they scale.
+
+   Centered via inset:0 + margin:auto, NOT the CSS `translate` shorthand — GSAP's
+   y/scale tweens write to `transform`, which silently resets a separate
+   `translate` property to none on whichever elements they touch. */
+.ad-card {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(920px, 92vw);
+  height: min(64vh, 520px);
+  border-radius: var(--radius-sm);
+  display: grid;
+  grid-template-columns: 60% 40%;
+  overflow: hidden;
+  transform-origin: bottom center;
+  will-change: transform;
+}
+
+/* Copy sits on the card's own colour and inherits its foreground colour, so each
+   bg/fg pair stays in step automatically.
+
+   Layout mirrors the supplied PayPal reference: the headline pinned to the TOP
+   and the sub-line pushed to the BOTTOM, with the empty space between them
+   carrying the composition rather than the two lines sitting together in a
+   block. `justify-content: space-between` is what splits them; the headline must
+   stay top-aligned regardless, because it has to land inside the narrow band
+   left visible when the card recedes into the stack (see AD_STACK_PEEK in
+   intro.js). */
+.ad-card__copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: var(--space-lg) var(--space-lg) var(--space-lg);
+  gap: var(--space-lg);
+  min-width: 0;
+}
+
+/* Large and deliberately WRAPPING, per the supplied reference where the headline
+   breaks across two or three lines and dominates the card. This replaces an
+   earlier nowrap + smaller-clamp approach whose whole purpose was forcing every
+   headline onto one line; the reference layout wants the opposite, so the
+   constraint is gone and the type can grow.
+   max-width in `ch` keeps the wrap happening at a readable measure instead of
+   running the full width of the copy column. */
+.ad-card__copy h3 {
+  font-size: clamp(1.75rem, 1.2rem + 2.4vw, 3.25rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: inherit;
+  max-width: 16ch;
+  text-wrap: balance;
+}
+
+/* Full-strength colour: `color: inherit` takes each card's own fg (#FFF or #000)
+   at 100%, with no opacity and no grey token. An earlier pass used
+   `opacity: 0.72` to soften the sub line, which desaturated it — on the black and
+   green cards the white text went grey. Both lines now render at exactly the
+   colour the card specifies. */
+.ad-card__copy p {
+  color: inherit;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  /* Sits in the bottom-left, under the gap space-between opens up — the
+     reference's supporting line, held to a narrow measure so it reads as a
+     caption to the headline rather than a second paragraph competing with it. */
+  max-width: 34ch;
+}
+
+.ad-card__media {
+  position: relative;
+  overflow: hidden;
+}
+
+.ad-card__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+@media (max-width: 860px) {
+  .intro__grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    gap: var(--space-md);
+  }
+  .intro__titles {
+    padding-right: 0;
+  }
+  /* Stacks to copy-over-image on narrow screens; the media row keeps roughly the
+     same share of the card as the 40% column does on desktop. */
+  .ad-card {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    /* 58vh, not 68: the deck also has to fit (count-1) peek bands of headroom
+       above the front card inside a 100vh pin, and at 68vh the bottom of the
+       front card ran past the fold on a 844px-tall phone. */
+    height: min(58vh, 460px);
+  }
+  .ad-card__copy {
+    padding: var(--space-md);
+  }
+  .card-fan-section__pin {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    gap: var(--space-lg);
+  }
+  .card-fan-section__copy {
+    max-width: none;
+    text-align: center;
+  }
+  /* Same reasoning as the desktop width, against a different constraint: stacked
+     single-column, the fan has the full page width but the deck's left overhang has
+     nothing to overhang INTO — .card-fan-section__pin clips at the viewport edge. At
+     min(280px, 78vw) the open fan ran off the left of a 375px screen entirely (its
+     ink started at -74px). 56vw leaves ~15px of margin at 360px and grows with the
+     screen; the 240px cap stops it before it needs more room than the pin has.
+     The translate is inherited unchanged — it works out on both layouts. */
+  .card-fan {
+    width: min(240px, 56vw);
+  }
+}

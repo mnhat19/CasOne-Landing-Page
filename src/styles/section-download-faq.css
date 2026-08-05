@@ -1,0 +1,199 @@
+/* ===== SECTION 4 — Download =====
+   A single bounded (NOT full-bleed) photo panel — a street scene — with a
+   bottom-weighted dark scrim so the white headline and the two store CTAs both
+   stay legible over whatever the photo is doing underneath them, regardless of
+   where the CTAs happen to land. */
+.download-section {
+  padding-block: var(--space-2xl);
+  background: var(--color-bg);
+}
+
+.download-hero {
+  position: relative;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  min-height: 32rem;
+  /* The URL used to be an inline `style` attribute written by download.js. It
+     lives here instead so the section's presentation — including which file the
+     panel photo is — is all in one place, and the markup carries none of it.
+     Still a JPEG rather than WebP: this photo re-encodes 17% LARGER as WebP at
+     matched quality, so converting it would have cost bytes, not saved them. */
+  background-image: url("/assets/images/download/download-bg.jpg");
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xl);
+  padding: var(--space-2xl) var(--space-lg);
+}
+
+.download-hero__scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.35) 0%,
+    rgba(0, 0, 0, 0.15) 40%,
+    rgba(0, 0, 0, 0.55) 100%
+  );
+}
+
+.download-hero__headline {
+  position: relative;
+  color: #fff;
+  font-size: var(--fs-h1);
+  font-weight: 800;
+  text-align: center;
+  max-width: 20ch;
+}
+
+.download-grid {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-lg);
+}
+
+/* Store badge: dark pill with the platform glyph on the left and a two-line
+   label on the right (light "Tải xuống cho" over a bold platform name) — see
+   the attached reference image. Both assets/android.png and assets/ios.png
+   are white-on-transparent glyphs, drawn for exactly this dark pill.
+   Taller than a plain rounded-rect button (min-height below) so the fully
+   round ends actually read as a stadium/pill silhouette instead of just
+   looking like rounded corners on a short rectangle. */
+/* Colour, hover fill and the green hover border all come from the shared
+   .cta-fill class (see global-components.css) — this rule only owns the pill's
+   size and internal layout, so the two cannot fall out of step. */
+.download-block__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.1rem 2.25rem;
+  min-height: 4rem;
+  border-radius: 999px;
+}
+
+.download-block__cta-icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.download-block__cta-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.download-block__cta-line1 {
+  font-size: 0.95rem;
+  font-weight: 400;
+}
+
+.download-block__cta-line2 {
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+@media (max-width: 720px) {
+  .download-hero {
+    min-height: 24rem;
+  }
+}
+
+/* ===== SECTION 5 — FAQ Accordion =====
+   White background (was --color-bg-alt grey) and no heading — the questions
+   carry the section on their own. */
+.faq-section {
+  padding-block: var(--space-2xl);
+  background: var(--color-bg);
+}
+
+/* No `gap`: the items are separated by their own dividing rules instead, and a
+   gap would leave the lines floating in the middle of empty space rather than
+   sitting directly between adjacent questions. */
+.faq-list {
+  max-width: 760px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Cards replaced by a plain divided list: one hairline between neighbours
+   (border-top on every item except the first, so there is no leading rule above
+   the list and none trailing below it). No box border, no radius, no fill. */
+.faq-item {
+  background: transparent;
+  overflow: hidden;
+}
+
+.faq-item + .faq-item {
+  border-top: 1px solid var(--color-border);
+}
+
+.faq-item__question {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: 1.1rem 1.4rem;
+  background: none;
+  border: none;
+  text-align: left;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.faq-item__icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  position: relative;
+  transition: transform 0.25s var(--ease-standard);
+}
+
+.faq-item__icon::before,
+.faq-item__icon::after {
+  content: "";
+  position: absolute;
+  background: var(--color-ink);
+  border-radius: 2px;
+}
+
+.faq-item__icon::before {
+  top: 9px;
+  left: 2px;
+  width: 16px;
+  height: 2px;
+}
+
+.faq-item__icon::after {
+  top: 2px;
+  left: 9px;
+  width: 2px;
+  height: 16px;
+  transition: opacity 0.2s var(--ease-standard);
+}
+
+.faq-item[data-open="true"] .faq-item__icon::after {
+  opacity: 0;
+}
+
+.faq-item__panel {
+  height: 0;
+  overflow: hidden;
+}
+
+.faq-item__panel-inner {
+  padding: 0 1.4rem 1.1rem;
+  color: var(--color-ink-soft);
+}

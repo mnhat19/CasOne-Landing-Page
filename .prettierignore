@@ -1,0 +1,8 @@
+dist/
+node_modules/
+public/
+
+# Machine-generated path data lifted verbatim from the CasCard design template.
+# Reformatting it would rewrite thousands of coordinates for no benefit and make
+# any future diff against the template unreadable.
+src/data/casCard.js

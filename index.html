@@ -1,0 +1,116 @@
+<!doctype html>
+<!-- `lang` starts at the default locale and is kept in step with the navbar's
+     language toggle at runtime (see setLocale in src/data/i18n.js) — the page
+     used to stay lang="vi" while displaying English copy, which mislabels the
+     content for screen readers and for translation/indexing. -->
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+
+    <title>CasOne — Chuyển tiền không cần chạm</title>
+    <meta
+      name="description"
+      content="Chuyển tiền chưa đến 1 giây. Không đăng nhập. Không xác thực. Không chờ."
+    />
+    <!-- No <link rel="canonical"> and no og:url: both need the real production
+         origin, and asserting a guessed one is worse than omitting it. Add them
+         (plus an absolute og:image) once the deploy domain is fixed — Open Graph
+         resolves relative image paths on most crawlers but not all. -->
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="light" />
+    <meta name="robots" content="index, follow" />
+
+    <!-- Open Graph / Twitter: the page body is rendered by JS, so these tags are
+         all a crawler or link-unfurler ever sees. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="CasOne" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:title" content="CasOne — Chuyển tiền không cần chạm" />
+    <meta
+      property="og:description"
+      content="Chuyển tiền chưa đến 1 giây. Không đăng nhập. Không xác thực. Không chờ."
+    />
+    <!-- A dedicated 1200x630 JPEG rather than one of the hero's WebP variants:
+         that is the aspect ratio every unfurler crops to, and JPEG is the one
+         format all of them decode. 67KB. -->
+    <meta property="og:image" content="/assets/images/og/og-cover.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="CasOne" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="CasOne — Chuyển tiền không cần chạm" />
+    <meta
+      name="twitter:description"
+      content="Chuyển tiền chưa đến 1 giây. Không đăng nhập. Không xác thực. Không chờ."
+    />
+    <meta name="twitter:image" content="/assets/images/og/og-cover.jpg" />
+
+    <link rel="icon" type="image/png" href="/assets/images/logo/favicon.png?v=3" />
+    <link rel="apple-touch-icon" href="/assets/images/logo/favicon.png?v=3" />
+
+    <!-- Only the five weights the stylesheets actually use (400/500/600/700/800)
+         and no italics — there are none on the page. The previous request asked
+         for all 18 ital+wght combinations, which made the render-blocking font
+         CSS several times larger for faces that could never be painted. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap"
+    />
+
+    <!-- The hero card's photo is the LCP element, but it is created by JS
+         (hero.js builds the markup with innerHTML), so the browser cannot
+         discover it until the module graph has executed. Preloading it here
+         starts the fetch in parallel with the JS instead of after it.
+
+         imagesrcset/imagesizes MUST mirror the <img> in hero.js exactly. If they
+         disagree the browser preloads one candidate and the element then picks a
+         different one, so the page pays for both downloads and the preload does
+         nothing for LCP. -->
+    <link
+      rel="preload"
+      as="image"
+      href="/assets/images/hero/fullview-hook-2160.webp"
+      imagesrcset="
+        /assets/images/hero/fullview-hook-1440.webp 1440w,
+        /assets/images/hero/fullview-hook-1920.webp 1920w,
+        /assets/images/hero/fullview-hook-2160.webp 2160w,
+        /assets/images/hero/fullview-hook-2880.webp 2880w,
+        /assets/images/hero/fullview-hook-4651.webp 4651w
+      "
+      imagesizes="100vw"
+      type="image/webp"
+      fetchpriority="high"
+    />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "CasOne",
+        "applicationCategory": "FinanceApplication",
+        "operatingSystem": "Android, iOS",
+        "description": "Chuyển tiền chưa đến 1 giây. Không đăng nhập. Không xác thực. Không chờ.",
+        "publisher": {
+          "@type": "Organization",
+          "name": "Casso",
+          "url": "https://casso.vn"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <noscript>
+      <p style="font-family: sans-serif; padding: 2rem; text-align: center">
+        CasOne cần JavaScript để hiển thị trang này. Vui lòng bật JavaScript, hoặc liên hệ
+        <a href="mailto:support@casso.vn">support@casso.vn</a>.
+      </p>
+    </noscript>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

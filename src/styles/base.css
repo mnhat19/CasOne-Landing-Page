@@ -1,0 +1,95 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: auto;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* NO overflow-x here (nor on <html>). `overflow-x: hidden` on the scroll root
+   computes to `overflow: hidden auto`, which makes that element a scroll
+   container — and a scroll container between a position:sticky element and the
+   viewport silently disables the stickiness altogether. That single declaration
+   was why the hero card never stuck: its bottom edge scrolled straight past the
+   viewport bottom instead of holding there.
+   Horizontal overflow is instead contained at its source — see
+   .hero-imagegrow (overflow-x: clip), the only place that can overflow, since
+   its card is 100vw wide and its corner words start beyond that. `clip` does
+   not create a scroll container, so sticky keeps working. */
+body {
+  margin: 0;
+  font-family: var(--font-base);
+  font-size: var(--fs-body);
+  color: var(--color-ink);
+  background: var(--color-bg);
+  line-height: 1.5;
+}
+
+img,
+video {
+  max-width: 100%;
+  display: block;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+.container {
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: var(--space-md);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* `.eyebrow` and `.placeholder-box` lived here but no template ever rendered
+   either class — .placeholder-box was scaffolding from before the real assets
+   landed, and the eyebrow labels were cut from the card-fan and download copy.
+   They were the only consumers of --color-accent and --color-bg-alt, which are
+   gone from tokens.css with them. */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
